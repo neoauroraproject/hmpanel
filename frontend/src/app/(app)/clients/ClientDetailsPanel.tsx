@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { clsx } from "clsx";
 import {
   ArrowDown,
@@ -19,13 +20,28 @@ import {
 import type { Client } from "@/lib/types";
 import { formatBytes, formatExpiry, isExpired } from "@/lib/format";
 import { copyToClipboard } from "@/lib/clipboard";
+import { api } from "@/lib/api";
+import type { ClientOutputModel, SubscriptionPayload } from "@/components/connection/types";
 import { useToast } from "@/components/toast";
 import { useT } from "@/i18n";
 
 type InboundLike = { tag?: string; protocol?: string; streamSettings?: { network?: string } | null };
-type PanelLike = { name?: string; url?: string; subUrl?: string | null };
+type PanelLike = { name?: string; url?: string; subUrl?: string | null; panelType?: string | null };
 /** The list endpoint adds these relations; the shared Client type does not declare them all. */
-type ClientWithPlacement = Client & { inbound?: (InboundLike & { panel?: PanelLike | null }) | null; inbounds?: InboundLike[] };
+type ClientWithPlacement = Client & {
+  inbound?: (InboundLike & { panel?: PanelLike | null }) | null;
+  inbounds?: InboundLike[];
+  panel?: PanelLike | null;
+};
+
+/**
+ * Eylan / Pasarguard links have their own shape (`/sub/{token}/{user}`), so they
+ * cannot be built from subId like 3x-ui. Their URL comes from the client output API.
+ */
+function isExternalPanelClient(c: ClientWithPlacement): boolean {
+  const type = String(c.panel?.panelType || c.inbound?.panel?.panelType || "").toLowerCase();
+  return type === "eylan" || type === "pasarguard";
+}
 
 /** Panel subscription URL: the panel's own sub URL when set, else <origin>/sub/<id>. */
 function panelSubLink(c: ClientWithPlacement): string | null {
@@ -121,8 +137,19 @@ export function ClientDetailsPanel({
   const placed = c as ClientWithPlacement;
   const inbounds: InboundLike[] = placed.inbounds?.length ? placed.inbounds : placed.inbound ? [placed.inbound] : [];
   const panelName = placed.inbound?.panel?.name || t("common.unknown");
-  const systemLink = typeof window !== "undefined" ? `${window.location.origin}/s/${c.subId || c.email}` : "";
-  const panelLink = panelSubLink(placed);
+  const systemLink =
+    typeof window !== "undefined" ? `${window.location.origin}/s/${encodeURIComponent(c.subId || c.email)}` : "";
+  const external = isExternalPanelClient(placed);
+  const outputQuery = useQuery({
+    queryKey: ["client-output", c.id],
+    queryFn: async () => (await api.get(`/clients/${c.id}/output`)).data as ClientOutputModel,
+    enabled: external && !!c.id,
+    staleTime: 60_000,
+  });
+  const externalPayload = (outputQuery.data?.payload || {}) as SubscriptionPayload;
+  const panelLink = external
+    ? String(externalPayload.systemSubUrl || externalPayload.nativeSubUrl || "").trim() || null
+    : panelSubLink(placed);
 
   const card = "rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-900/40";
   const heading = "mb-3 flex items-center gap-2 text-[11.5px] font-bold uppercase tracking-wide text-zinc-500 dark:text-zinc-400";
