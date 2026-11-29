@@ -8,10 +8,13 @@ async function main() {
   );
 
   try {
+    // Duplicates are the same email on the SAME panel only. The same username on two
+    // panels (a 3x-ui user and an Eylan/Pasarguard user) is two separate services and
+    // must never be deleted here.
     const duplicates = await prisma.$queryRaw<any[]>`
-      SELECT email, COUNT(*) as count 
-      FROM "Client" 
-      GROUP BY email 
+      SELECT "panelId", email, COUNT(*) as count
+      FROM "Client"
+      GROUP BY "panelId", email
       HAVING COUNT(*) > 1
     `;
 
@@ -22,7 +25,7 @@ async function main() {
 
       for (const dup of duplicates) {
         const clients = await prisma.client.findMany({
-          where: { email: dup.email },
+          where: { email: dup.email, panelId: dup.panelId },
           include: { _count: { select: { inbounds: true } } },
         });
 

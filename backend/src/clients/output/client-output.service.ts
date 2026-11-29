@@ -18,6 +18,7 @@ import type { ClientOutputModel } from './client-output.types';
 import { panelPublicOrigin } from '../../common/utils/panel-port.util';
 import type { RemoteConnectionConfigs } from '../../panels/native/panel-driver.types';
 import { emptyConfigs, fetchConfigsFromNativeSubUrl } from './native-sub-configs.util';
+import { pickSubscriptionOwners } from '../../common/utils/subscription-owner.util';
 
 /** Remote panels answer slowly; reuse a config bundle briefly across portal requests. */
 const EXTERNAL_CONFIGS_TTL_MS = 60_000;
@@ -91,40 +92,19 @@ export class ClientOutputService {
     key: string,
     opts?: { origin?: string },
   ): Promise<ClientOutputModel> {
-    const client = await this.prisma.client.findFirst({
-      where: {
-        OR: [
-          { subId: key },
-          { subToken: key },
-          { id: key },
-          { email: key },
-          { uuid: key },
-        ],
-      },
-      include: {
-        panel: { select: PANEL_SELECT },
-        inbounds: {
-          include: {
-            inbound: {
-              include: {
-                panel: { select: PANEL_SELECT },
-              },
-            },
-          },
-        },
-      },
-    });
+    const client = await this.findClientByKey(key);
     if (!client) throw new NotFoundException('Subscription not found');
     return this.buildForClient(client, opts);
   }
 
-  private findClientByKey(key: string) {
-    return this.prisma.client.findFirst({
+  private async findClientByKey(key: string) {
+    const matched = await this.prisma.client.findMany({
       where: {
         OR: [{ subId: key }, { subToken: key }, { id: key }, { email: key }, { uuid: key }],
       },
       include: CLIENT_INCLUDE,
     });
+    return pickSubscriptionOwners(matched, key)[0] || null;
   }
 
   private clientPanel(client: any) {

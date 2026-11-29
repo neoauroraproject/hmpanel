@@ -18,6 +18,7 @@ import {
   looksLikeSubscriptionHtml,
 } from '../common/utils/native-sub-html-links';
 import { isExternalPanelType } from '../panels/native/native-panel-capabilities';
+import { pickSubscriptionOwners } from '../common/utils/subscription-owner.util';
 import { supports3xUi380Api } from '../common/utils/panel-version.util';
 import {
   configDisplayNameFromUri,
@@ -72,7 +73,7 @@ export class SubscriptionsService {
   }
 
   async getSubscriptionDetails(id: string) {
-    const clients = await this.prisma.client.findMany({
+    const matched = await this.prisma.client.findMany({
       where: {
         OR: [
           { subId: id },
@@ -122,9 +123,11 @@ export class SubscriptionsService {
       },
     });
 
-    if (!clients || clients.length === 0) {
+    if (!matched || matched.length === 0) {
       throw new NotFoundException('Subscription not found');
     }
+    // Same key on unrelated services (Eylan `user327` + a 3x-ui `user327`) must not merge.
+    const clients = pickSubscriptionOwners(matched, id);
 
     const primaryClient = clients[0];
     const adminPortal =
@@ -496,13 +499,18 @@ export class SubscriptionsService {
     if (externalLinks.length) {
       return externalLinks.map((l) => this.uriLineToNode(l, email));
     }
+    // Eylan / Pasarguard: only what that panel reports. Never fall back to the 3x-ui
+    // lookups below, which go by email and would show another service's configs.
+    if (isExternalPanelType(String(details.panelType || '').toLowerCase())) {
+      return [];
+    }
 
     if (!inbounds || inbounds.length === 0) {
       this.logger.warn(
         `[SUB_NODES] No ClientInbound links for sub key=${id} email=${email}`,
       );
-      const client = await this.prisma.client.findFirst({
-        where: { email },
+      const client = await this.prisma.client.findUnique({
+        where: { id: details.id },
         select: { panelId: true, subId: true },
       });
       if (client?.panelId) {
@@ -540,13 +548,21 @@ export class SubscriptionsService {
         res.setHeader('Content-Type', 'text/plain');
         return res.send(Buffer.from(externalLinks.join('\n')).toString('base64'));
       }
+      if (isExternalPanelType(String(details.panelType || '').toLowerCase())) {
+        // OpenVPN / WireGuard-only external service: no share links for a V2Ray app,
+        // but keep the usage / expiry headers. Never fall through to 3x-ui lookups.
+        this.writeSubscriptionHeaders(res, details, {
+          token,
+          origin: getRequestOrigin(req),
+        });
+        res.setHeader('Content-Type', 'text/plain');
+        return res.send('');
+      }
 
       if (!inbounds || inbounds.length === 0) {
         // Last chance: panel API from client.panelId
-        const client = await this.prisma.client.findFirst({
-          where: {
-            OR: [{ subId: token }, { email: token }, { subToken: token }],
-          },
+        const client = await this.prisma.client.findUnique({
+          where: { id: details.id },
           select: { panelId: true, email: true, subId: true, remark: true, up: true, down: true, total: true, expiryTime: true },
         });
         if (!client?.panelId) {
