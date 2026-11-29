@@ -20,7 +20,7 @@ import type { RemoteConnectionConfigs } from '../../panels/native/panel-driver.t
 
 /** Remote panels answer slowly; reuse a config bundle briefly across portal requests. */
 const EXTERNAL_CONFIGS_TTL_MS = 60_000;
-const EXTERNAL_CONFIGS_TIMEOUT_MS = 15_000;
+const EXTERNAL_CONFIGS_TIMEOUT_MS = 25_000;
 
 const CLIENT_INCLUDE = {
   panel: { select: { id: true, url: true, subUrl: true, name: true, panelType: true } },
@@ -166,6 +166,8 @@ export class ClientOutputService {
       // Keep serving the last good bundle when the panel blips.
       if (hit) return hit.value;
     }
+    // A timeout / empty answer is not cached, so the next portal load retries.
+    if (!value) return hit ? hit.value : null;
     this.configsCache.set(cacheKey, { at: Date.now(), value });
     if (this.configsCache.size > 2000) {
       const oldest = this.configsCache.keys().next().value;
