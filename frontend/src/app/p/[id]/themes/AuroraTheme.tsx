@@ -16,6 +16,7 @@ import {
   PortalConnectionPanel,
   type SubData,
 } from "./portal-kit";
+import { ExternalConfigsPanel } from "./external-configs";
 import { ClientAppsSheet } from "./client-apps";
 import { EmergencyRechargeCard } from "../EmergencyRechargeBar";
 
@@ -149,6 +150,15 @@ export default function AuroraTheme({ id, data }: { id: string; data: SubData })
               qrLabel={t("qr")}
               className="rounded-3xl border border-white/10 bg-white/5 p-4 backdrop-blur-xl"
               itemClassName="rounded-2xl border border-white/5 bg-black/20"
+            />
+
+            <ExternalConfigsPanel
+              id={id}
+              isFa={model.isFa}
+              onQr={setQrValue}
+              className="rounded-3xl border border-white/10 bg-white/5 p-4 backdrop-blur-xl"
+              itemClassName="border border-white/5 bg-black/20"
+              buttonClassName="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-white/10 px-3 text-xs font-semibold hover:bg-white/20"
             />
 
             {ps.allowDirectImport !== false ? (

@@ -16,6 +16,24 @@ import { buildGenericOutput } from './builders/generic-output.builder';
 import { buildExternalPanelSubscriptionOutput } from './builders/external-panel-subscription.builder';
 import type { ClientOutputModel } from './client-output.types';
 import { panelPublicOrigin } from '../../common/utils/panel-port.util';
+import type { RemoteConnectionConfigs } from '../../panels/native/panel-driver.types';
+
+/** Remote panels answer slowly; reuse a config bundle briefly across portal requests. */
+const EXTERNAL_CONFIGS_TTL_MS = 60_000;
+const EXTERNAL_CONFIGS_TIMEOUT_MS = 15_000;
+
+const CLIENT_INCLUDE = {
+  panel: { select: { id: true, url: true, subUrl: true, name: true, panelType: true } },
+  inbounds: {
+    include: {
+      inbound: {
+        include: {
+          panel: { select: { id: true, url: true, subUrl: true, name: true, panelType: true } },
+        },
+      },
+    },
+  },
+} as const;
 
 const PANEL_SELECT = {
   id: true,
@@ -28,6 +46,10 @@ const PANEL_SELECT = {
 @Injectable()
 export class ClientOutputService {
   private readonly logger = new Logger(ClientOutputService.name);
+  private readonly configsCache = new Map<
+    string,
+    { at: number; value: RemoteConnectionConfigs | null }
+  >();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -93,6 +115,96 @@ export class ClientOutputService {
     });
     if (!client) throw new NotFoundException('Subscription not found');
     return this.buildForClient(client, opts);
+  }
+
+  private findClientByKey(key: string) {
+    return this.prisma.client.findFirst({
+      where: {
+        OR: [{ subId: key }, { subToken: key }, { id: key }, { email: key }, { uuid: key }],
+      },
+      include: CLIENT_INCLUDE,
+    });
+  }
+
+  private clientPanel(client: any) {
+    const panel = client?.inbounds?.[0]?.inbound?.panel || client?.panel || null;
+    return { panel, panelType: String(panel?.panelType || '').toLowerCase() };
+  }
+
+  /**
+   * Configs of an external-panel client (Eylan: WireGuard/OpenVPN files, sing-box links).
+   * Null for 3x-ui clients or when the panel does not report configs.
+   */
+  async getExternalConfigsByKey(key: string): Promise<RemoteConnectionConfigs | null> {
+    const client = await this.findClientByKey(key);
+    if (!client) return null;
+    return this.getExternalConfigsForClient(client);
+  }
+
+  private async getExternalConfigsForClient(client: any): Promise<RemoteConnectionConfigs | null> {
+    const { panel, panelType } = this.clientPanel(client);
+    if (!isExternalPanelType(panelType)) return null;
+    const panelId = String(panel?.id || client.panelId || '');
+    const username = String(client.remoteUsername || client.email || '').trim();
+    const driver = this.panelDrivers.get(panelType);
+    if (!panelId || !username || !driver?.getConnectionConfigs || driver.panelType !== panelType) {
+      return null;
+    }
+    const cacheKey = `${panelId}|${username}`;
+    const hit = this.configsCache.get(cacheKey);
+    if (hit && Date.now() - hit.at < EXTERNAL_CONFIGS_TTL_MS) return hit.value;
+    let value: RemoteConnectionConfigs | null = null;
+    try {
+      value = await Promise.race([
+        driver.getConnectionConfigs(panelId, username),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), EXTERNAL_CONFIGS_TIMEOUT_MS)),
+      ]);
+    } catch (err: any) {
+      this.logger.warn(
+        `Config fetch failed for ${username} on ${panelType}: ${err?.message || err}`,
+      );
+      // Keep serving the last good bundle when the panel blips.
+      if (hit) return hit.value;
+    }
+    this.configsCache.set(cacheKey, { at: Date.now(), value });
+    if (this.configsCache.size > 2000) {
+      const oldest = this.configsCache.keys().next().value;
+      if (oldest) this.configsCache.delete(oldest);
+    }
+    return value;
+  }
+
+  /** Body of one external config file (index into `configs.files`). */
+  async getExternalConfigFile(
+    key: string,
+    index: number,
+  ): Promise<{ body: string; filename: string; contentType: string } | null> {
+    const configs = await this.getExternalConfigsByKey(key);
+    const file = configs?.files?.[index];
+    if (!file) return null;
+    let body = String(file.configText || '');
+    if (!body && file.downloadUrl && /^https?:\/\//i.test(file.downloadUrl)) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), EXTERNAL_CONFIGS_TIMEOUT_MS);
+      try {
+        const res = await fetch(file.downloadUrl, { signal: controller.signal });
+        if (res.ok) body = await res.text();
+      } catch (err: any) {
+        this.logger.warn(`Config download failed (${file.filename}): ${err?.message || err}`);
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    if (!body) return null;
+    const filename =
+      String(file.filename || '').replace(/[\r\n"\\/]/g, '').trim() ||
+      (file.kind === 'openvpn' ? 'client.ovpn' : 'client.conf');
+    return {
+      body,
+      filename,
+      contentType:
+        file.kind === 'openvpn' ? 'application/x-openvpn-profile' : 'text/plain; charset=utf-8',
+    };
   }
 
   /**
@@ -251,12 +363,30 @@ export class ClientOutputService {
         ? systemSubUrl || nativeSubUrl
         : nativeSubUrl;
 
-    return buildExternalPanelSubscriptionOutput({
+    const configs = await this.getExternalConfigsForClient(client);
+    const model = buildExternalPanelSubscriptionOutput({
       clientId: client.id,
       protocol: panelType,
       nativeSubUrl: absoluteNative,
       systemSubUrl,
     });
+    if (configs && (configs.files.length || configs.shareLinks.length || configs.credentials.length)) {
+      model.payload.configs = {
+        files: configs.files.map((f, index) => ({
+          index,
+          kind: f.kind,
+          group: f.group,
+          name: f.name,
+          filename: f.filename,
+          // WireGuard apps import by QR; OpenVPN profiles are download-only.
+          configText: f.kind === 'wireguard' ? f.configText || null : null,
+        })),
+        shareLinks: configs.shareLinks,
+        credentials: configs.credentials,
+      };
+      if (!model.methods.includes('download')) model.methods = [...model.methods, 'download'];
+    }
+    return model;
   }
 
   private async fetchLiveSubscriptionUrl(

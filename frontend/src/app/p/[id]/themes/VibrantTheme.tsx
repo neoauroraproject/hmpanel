@@ -2,6 +2,7 @@
 
 import { useState, type CSSProperties } from "react";
 import { BrandMark, LangToggle, useThemeFont, type SubData } from "./portal-kit";
+import { ExternalConfigsPanel } from "./external-configs";
 import {
   NeoAdvanced,
   NeoConfigRows,
@@ -128,6 +129,12 @@ export default function VibrantTheme({ id, data }: { id: string; data: SubData }
             qrLabel={m.t("qr")}
           />
         </section>
+        <ExternalConfigsPanel
+          id={id}
+          isFa={m.isFa}
+          onQr={m.setQrValue}
+          itemClassName="bg-black/5"
+        />
 
         <NeoAdvanced
           open={advanced}

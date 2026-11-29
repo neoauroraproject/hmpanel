@@ -35,6 +35,7 @@ import {
   useSubscriptionNodes,
   type SubData,
 } from "./portal-kit";
+import { ExternalConfigsPanel } from "./external-configs";
 import { ClientAppsSheet } from "./client-apps";
 import { EmergencyRechargeCard } from "../EmergencyRechargeBar";
 
@@ -395,6 +396,14 @@ export default function DefaultTheme({ id, data }: { id: string; data: SubData }
                 itemClassName={`border shadow-lg transition-colors ${ts.card} ${ts.roundedLg} ${ts.cardHover}`}
               />
             )}
+
+            <ExternalConfigsPanel
+              id={id}
+              isFa={isFa}
+              onQr={openQR}
+              className="space-y-4 pt-4"
+              itemClassName={`border shadow-lg ${ts.card}`}
+            />
           </motion.div>
 
           <motion.div

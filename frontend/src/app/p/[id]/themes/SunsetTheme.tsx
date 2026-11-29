@@ -15,6 +15,7 @@ import {
   useThemeFont,
   type SubData,
 } from "./portal-kit";
+import { ExternalConfigsPanel } from "./external-configs";
 import { ClientAppsSheet } from "./client-apps";
 import { EmergencyRechargeCard } from "../EmergencyRechargeBar";
 
@@ -175,6 +176,15 @@ export default function SunsetTheme({ id, data }: { id: string; data: SubData })
           qrLabel={t("qr")}
           className="rounded-[1.5rem] border border-white/10 bg-white/[0.03] p-4 sm:p-5"
           itemClassName="rounded-2xl border border-white/8 bg-[#121722]/60"
+        />
+
+        <ExternalConfigsPanel
+          id={id}
+          isFa={model.isFa}
+          onQr={model.setQrValue}
+          className="rounded-[1.5rem] border border-white/10 bg-white/[0.03] p-4 sm:p-5"
+          itemClassName="border border-white/8 bg-[#121722]/60"
+          buttonClassName="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-white/10 px-3 text-xs font-semibold hover:bg-white/20"
         />
 
         {ps.allowDirectImport !== false ? (

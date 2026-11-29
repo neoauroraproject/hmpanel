@@ -3,6 +3,7 @@
 import { useState, type CSSProperties } from "react";
 import { Boxes } from "lucide-react";
 import { BrandMark, LangToggle, useThemeFont, type SubData } from "./portal-kit";
+import { ExternalConfigsPanel } from "./external-configs";
 import {
   NeoAdvanced,
   NeoConfigRows,
@@ -139,6 +140,12 @@ export default function EclipseTheme({ id, data }: { id: string; data: SubData }
             qrLabel={m.t("qr")}
           />
         </section>
+        <ExternalConfigsPanel
+          id={id}
+          isFa={m.isFa}
+          onQr={m.setQrValue}
+          itemClassName="bg-black/5"
+        />
 
         <section>
           <h2 className="mb-2.5 text-base font-bold">{m.t("appsActions")}</h2>

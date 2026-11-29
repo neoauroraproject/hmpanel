@@ -5,6 +5,7 @@ import {
   Inject,
   forwardRef,
 } from '@nestjs/common';
+import { ClientOutputService } from '../clients/output/client-output.service';
 import { PrismaService } from '../prisma/prisma.service';
 import axios from 'axios';
 import * as https from 'https';
@@ -46,7 +47,14 @@ export class SubscriptionsService {
     private prisma: PrismaService,
     @Inject(forwardRef(() => PanelsService))
     private panelsService: PanelsService,
+    private clientOutput: ClientOutputService,
   ) {}
+
+  /** Share links an external panel (Eylan sing-box) reports for this subscription. */
+  private async externalShareLinks(key: string): Promise<string[]> {
+    const configs = await this.clientOutput.getExternalConfigsByKey(key).catch(() => null);
+    return (configs?.shareLinks || []).map((l) => l.link).filter(Boolean);
+  }
 
   async getSubscriptionDetails(id: string) {
     const clients = await this.prisma.client.findMany({
@@ -452,6 +460,11 @@ export class SubscriptionsService {
     const details = await this.getSubscriptionDetails(id);
     const { email, subId, inbounds } = details;
 
+    const externalLinks = await this.externalShareLinks(id);
+    if (externalLinks.length) {
+      return externalLinks.map((l) => this.uriLineToNode(l, email));
+    }
+
     if (!inbounds || inbounds.length === 0) {
       this.logger.warn(
         `[SUB_NODES] No ClientInbound links for sub key=${id} email=${email}`,
@@ -483,6 +496,18 @@ export class SubscriptionsService {
     try {
       const details = await this.getSubscriptionDetails(token);
       const { email, subId, inbounds } = details;
+
+      // Eylan and similar panels: their own /sub page is HTML, so serve the share links
+      // they report (sing-box) as a normal base64 feed.
+      const externalLinks = await this.externalShareLinks(token);
+      if (externalLinks.length) {
+        this.writeSubscriptionHeaders(res, details, {
+          token,
+          origin: getRequestOrigin(req),
+        });
+        res.setHeader('Content-Type', 'text/plain');
+        return res.send(Buffer.from(externalLinks.join('\n')).toString('base64'));
+      }
 
       if (!inbounds || inbounds.length === 0) {
         // Last chance: panel API from client.panelId

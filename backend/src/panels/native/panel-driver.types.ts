@@ -98,6 +98,36 @@ export interface PanelSyncResult {
   durationMs?: number;
 }
 
+/** One downloadable client config (WireGuard .conf, OpenVPN .ovpn) from an external panel. */
+export interface RemoteConfigFile {
+  kind: 'wireguard' | 'openvpn';
+  /** Group label, e.g. WireGuard instance display name or OpenVPN location. */
+  group: string;
+  name: string;
+  filename: string;
+  /** Full config body when the panel returns it inline. */
+  configText?: string | null;
+  /** Absolute panel download URL when the body is not inline. */
+  downloadUrl?: string | null;
+}
+
+/** Username/password protocols (L2TP, Cisco AnyConnect, OpenVPN auth). */
+export interface RemoteConfigCredential {
+  kind: 'l2tp' | 'cisco' | 'openvpn';
+  servers: string[];
+  username?: string | null;
+  password?: string | null;
+  psk?: string | null;
+}
+
+/** Everything a user needs to connect, as reported by the remote panel. */
+export interface RemoteConnectionConfigs {
+  files: RemoteConfigFile[];
+  /** Ready share links (vless://, vmess://, trojan://, ss://, hysteria2://). */
+  shareLinks: Array<{ name: string; link: string }>;
+  credentials: RemoteConfigCredential[];
+}
+
 export interface ParsedSubLink {
   username?: string;
   token?: string;
@@ -123,6 +153,8 @@ export interface PanelDriver {
   getClient(panelId: string, username: string): Promise<RemoteClientSnapshot | null>;
   /** Live subscription URL (Eylan `/sub/{token}/{user}`, Pasarguard user sub). */
   getSubscriptionUrl?(panelId: string, username: string): Promise<string | null>;
+  /** Per-user configs (Eylan all_ovpn_links): WireGuard/OpenVPN files, share links, logins. */
+  getConnectionConfigs?(panelId: string, username: string): Promise<RemoteConnectionConfigs | null>;
   createClient(panelId: string, input: DriverCreateClientInput): Promise<RemoteClientSnapshot>;
   updateClient(
     panelId: string,

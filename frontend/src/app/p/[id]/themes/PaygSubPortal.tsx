@@ -30,6 +30,7 @@ import {
   useThemeFont,
   type SubData,
 } from "./portal-kit";
+import { ExternalConfigsPanel } from "./external-configs";
 
 export type PaygSubPortalPayload = {
   payg: true;
@@ -915,6 +916,13 @@ export default function PaygSubPortal({
                 </button>
               ) : null}
             </section>
+            <ExternalConfigsPanel
+              id={id}
+              isFa={isFa}
+              onQr={model.setQrValue}
+              className="mb-4 rounded-3xl bg-white p-4 text-zinc-900 shadow-sm"
+              itemClassName="bg-zinc-50"
+            />
             {showConfigList ? (
               <ExpandCard
                 title={t("configs")}

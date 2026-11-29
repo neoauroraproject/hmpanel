@@ -53,6 +53,29 @@ export class SubscriptionsController {
     return res.send(file.configText);
   }
 
+  @Get(':id/files/:index')
+  @ApiOperation({
+    summary: 'Download one external-panel config (Eylan WireGuard .conf / OpenVPN .ovpn)',
+  })
+  async downloadExternalFile(
+    @Param('id') id: string,
+    @Param('index') index: string,
+    @Res() res: Response,
+  ) {
+    const i = Number(index);
+    const file = Number.isInteger(i) && i >= 0
+      ? await this.clientOutput.getExternalConfigFile(id, i)
+      : null;
+    if (!file) throw new NotFoundException('Config not found');
+    res.setHeader('Content-Type', file.contentType);
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${file.filename}"; filename*=UTF-8''${encodeURIComponent(file.filename)}`,
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    return res.send(file.body);
+  }
+
   @Get(':id/nodes')
   @ApiOperation({ summary: 'Get base64 decoded nodes for a subscription' })
   getSubscriptionNodes(@Param('id') id: string) {
