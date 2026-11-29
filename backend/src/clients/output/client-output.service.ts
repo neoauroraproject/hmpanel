@@ -17,6 +17,7 @@ import { buildExternalPanelSubscriptionOutput } from './builders/external-panel-
 import type { ClientOutputModel } from './client-output.types';
 import { panelPublicOrigin } from '../../common/utils/panel-port.util';
 import type { RemoteConnectionConfigs } from '../../panels/native/panel-driver.types';
+import { emptyConfigs, fetchConfigsFromNativeSubUrl } from './native-sub-configs.util';
 
 /** Remote panels answer slowly; reuse a config bundle briefly across portal requests. */
 const EXTERNAL_CONFIGS_TTL_MS = 60_000;
@@ -146,34 +147,86 @@ export class ClientOutputService {
     if (!isExternalPanelType(panelType)) return null;
     const panelId = String(panel?.id || client.panelId || '');
     const username = String(client.remoteUsername || client.email || '').trim();
+    if (!panelId || !username) return null;
     const driver = this.panelDrivers.get(panelType);
-    if (!panelId || !username || !driver?.getConnectionConfigs || driver.panelType !== panelType) {
-      return null;
-    }
     const cacheKey = `${panelId}|${username}`;
     const hit = this.configsCache.get(cacheKey);
     if (hit && Date.now() - hit.at < EXTERNAL_CONFIGS_TTL_MS) return hit.value;
+
+    const timeout = new Promise<null>((resolve) =>
+      setTimeout(() => resolve(null), EXTERNAL_CONFIGS_TIMEOUT_MS),
+    );
+    // Source 1: the Premium driver (panel API). Source 2: the client's own native sub
+    // link (public Eylan sub-page data / Pasarguard feed) — works without the API key
+    // and on any Premium version.
+    const fromDriver =
+      driver?.getConnectionConfigs && driver.panelType === panelType
+        ? Promise.race([driver.getConnectionConfigs(panelId, username), timeout]).catch(
+            (err: any) => {
+              this.logger.warn(
+                `Config fetch failed for ${username} on ${panelType}: ${err?.message || err}`,
+              );
+              return null;
+            },
+          )
+        : Promise.resolve(null);
+    const fromSubLink = this.nativeSubUrlForClient(client, panel, panelType, panelId, username)
+      .then((url) => (url ? Promise.race([fetchConfigsFromNativeSubUrl(url), timeout]) : null))
+      .catch(() => null);
+    const [a, b] = await Promise.all([fromSubLink, fromDriver]);
     let value: RemoteConnectionConfigs | null = null;
-    try {
-      value = await Promise.race([
-        driver.getConnectionConfigs(panelId, username),
-        new Promise<null>((resolve) => setTimeout(() => resolve(null), EXTERNAL_CONFIGS_TIMEOUT_MS)),
-      ]);
-    } catch (err: any) {
-      this.logger.warn(
-        `Config fetch failed for ${username} on ${panelType}: ${err?.message || err}`,
-      );
-      // Keep serving the last good bundle when the panel blips.
-      if (hit) return hit.value;
+    if (!emptyConfigs(a) && !emptyConfigs(b)) {
+      const count = (c: RemoteConnectionConfigs) =>
+        c.files.length + c.shareLinks.length + c.credentials.length;
+      const [main, other] = count(a!) >= count(b!) ? [a!, b!] : [b!, a!];
+      value = {
+        files: main.files.length ? main.files : other.files,
+        shareLinks: main.shareLinks.length ? main.shareLinks : other.shareLinks,
+        credentials: main.credentials.length ? main.credentials : other.credentials,
+      };
+    } else {
+      value = !emptyConfigs(a) ? a : !emptyConfigs(b) ? b : null;
     }
-    // A timeout / empty answer is not cached, so the next portal load retries.
-    if (!value) return hit ? hit.value : null;
+    if (!value) {
+      this.logger.warn(`No connection configs found for ${username} on ${panelType}`);
+    }
+    if (!value) {
+      // Keep serving the last good bundle; otherwise remember the miss only briefly
+      // (portal output, nodes and /s/ all ask at once) so a later load retries.
+      if (hit?.value) return hit.value;
+      this.configsCache.set(cacheKey, { at: Date.now() - EXTERNAL_CONFIGS_TTL_MS + 15_000, value: null });
+      return null;
+    }
     this.configsCache.set(cacheKey, { at: Date.now(), value });
     if (this.configsCache.size > 2000) {
       const oldest = this.configsCache.keys().next().value;
       if (oldest) this.configsCache.delete(oldest);
     }
     return value;
+  }
+
+  /** Absolute native subscription URL of an external-panel client (stored, else live). */
+  private async nativeSubUrlForClient(
+    client: any,
+    panel: { url?: string | null; subUrl?: string | null } | null,
+    panelType: string,
+    panelId: string,
+    username: string,
+  ): Promise<string | null> {
+    let url =
+      subscriptionUrlFromProviderMeta(client.providerMeta) ||
+      (await this.fetchLiveSubscriptionUrl(panelType, panelId, username));
+    if (!url) return null;
+    if (!/^https?:\/\//i.test(url)) {
+      const base = String(panel?.url || panel?.subUrl || '').trim();
+      if (!base) return null;
+      try {
+        url = new URL(url, base.includes('://') ? base : `https://${base}`).toString();
+      } catch {
+        return null;
+      }
+    }
+    return url;
   }
 
   /** Body of one external config file (index into `configs.files`). */

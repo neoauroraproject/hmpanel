@@ -11,7 +11,8 @@ import axios from 'axios';
 import * as https from 'https';
 import { Response, Request } from 'express';
 import { normalizeTelegramLink } from '../common/utils/telegram-link';
-import { collectNativeSubscriptionUrls, collectPublicNativeSubscriptionUrls, customerFacingSubscriptionUrl, panelDeliveryHostnames, panelSubUrlHostnames } from '../common/utils/native-sub-url';
+import { collectNativeSubscriptionUrls, collectPublicNativeSubscriptionUrls, customerFacingSubscriptionUrl, panelDeliveryHostnames, panelSubUrlHostnames, subscriptionUrlFromProviderMeta } from '../common/utils/native-sub-url';
+import { fetchEylanPublicStats, type EylanPublicStats } from '../clients/output/native-sub-configs.util';
 import {
   extractRawLinkUrisFromHtml,
   looksLikeSubscriptionHtml,
@@ -54,6 +55,20 @@ export class SubscriptionsService {
   private async externalShareLinks(key: string): Promise<string[]> {
     const configs = await this.clientOutput.getExternalConfigsByKey(key).catch(() => null);
     return (configs?.shareLinks || []).map((l) => l.link).filter(Boolean);
+  }
+
+  private readonly eylanStatsCache = new Map<string, { at: number; value: EylanPublicStats | null }>();
+
+  private async eylanStats(subUrl: string): Promise<EylanPublicStats | null> {
+    const hit = this.eylanStatsCache.get(subUrl);
+    if (hit && Date.now() - hit.at < 30_000) return hit.value;
+    const value = await fetchEylanPublicStats(subUrl);
+    this.eylanStatsCache.set(subUrl, { at: Date.now(), value });
+    if (this.eylanStatsCache.size > 2000) {
+      const oldest = this.eylanStatsCache.keys().next().value;
+      if (oldest) this.eylanStatsCache.delete(oldest);
+    }
+    return value;
   }
 
   async getSubscriptionDetails(id: string) {
@@ -197,6 +212,23 @@ export class SubscriptionsService {
         capabilities: panelMeta.capabilities,
       });
 
+    // Eylan: read live usage / expiry from the public user record on the sub link's
+    // host, so the portal is right even before the next panel sync.
+    let up = Number(totalUp);
+    let down = Number(totalDown);
+    let total = Number(maxTotal);
+    let expiryTime = Number(primaryClient.expiryTime);
+    if (String(panelMeta?.panelType || '').toLowerCase() === 'eylan') {
+      const subUrl = subscriptionUrlFromProviderMeta(primaryClient.providerMeta);
+      const live = subUrl ? await this.eylanStats(subUrl) : null;
+      if (live) {
+        if (live.up !== undefined) up = live.up;
+        if (live.down !== undefined) down = live.down;
+        if (live.total !== undefined) total = live.total;
+        if (live.expiryTime) expiryTime = live.expiryTime;
+      }
+    }
+
     return {
       id: primaryClient.id,
       uuid: primaryClient.uuid,
@@ -205,10 +237,10 @@ export class SubscriptionsService {
       email: primaryClient.email,
       remark: primaryClient.remark,
       enable: primaryClient.enable,
-      up: Number(totalUp),
-      down: Number(totalDown),
-      total: Number(maxTotal),
-      expiryTime: Number(primaryClient.expiryTime),
+      up,
+      down,
+      total,
+      expiryTime,
       createdAt: primaryClient.createdAt,
       limitIp: primaryClient.limitIp ?? 0,
       showDeviceLimit,
