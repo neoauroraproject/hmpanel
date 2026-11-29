@@ -19,6 +19,7 @@ describe('native-sub-configs.util', () => {
         wg_instances: [{ display_name: 'Turkey', servers: [{ name: 'T', download_url: '/download_wg_instance/wg2/tok/u1/main_tunnel/1' }] }],
         openvpn: {
           enabled: true,
+          import_url: 'https://h.test:8050/sub/tok/u1/ovpn',
           auth: { enabled: true, username: 'u1', password: 'pw' },
           groups: [{ name: 'DE', ports: [{ port: 1194, protocol: 'UDP' }], endpoints: [{ type: 'multi_server', name: 'Multi' }, { type: 'main_tunnel', id: 7, name: 'DE-1' }] }],
         },
@@ -34,6 +35,10 @@ describe('native-sub-configs.util', () => {
       ['openvpn', 'DE', 'http://h.test:8050/download_specific_ovpn/tok/u1/main_tunnel/7/1194/udp'],
       ['wireguard', 'Armenia', 'http://h.test:8050/download_wg1/tok/u1/main_tunnel/1'],
       ['wireguard', 'Turkey', 'http://h.test:8050/download_wg_instance/wg2/tok/u1/main_tunnel/1'],
+    ]);
+    expect(c.files.filter((f) => f.kind === 'openvpn').map((f) => f.importUrl)).toEqual([
+      'openvpn://import-profile/https://h.test:8050/sub/tok/u1/ovpn',
+      'openvpn://import-profile/https://h.test:8050/sub/tok/u1/ovpn/main_tunnel/7/1194/udp',
     ]);
     expect(c.shareLinks).toEqual([{ name: 'S1', link: 'vless://x@h:443#S1' }]);
     expect(c.credentials.map((x) => x.kind)).toEqual(['openvpn', 'l2tp']);

@@ -71,10 +71,14 @@ export function parseEylanSubpageData(json: JsonRecord, origin: string, fallback
 
   const ovpn = rec(json.openvpn);
   if (enabled(ovpn)) {
+    // Token-protected profile URL the OpenVPN app can import (`.../sub/{token}/{user}/ovpn`).
+    const importBase = str(ovpn!.import_url) ? abs(str(ovpn!.import_url), origin).replace(/\/+$/, '') : '';
+    const importLink = (suffix: string) =>
+      importBase ? `openvpn://import-profile/${importBase}${suffix}` : null;
     for (const gRaw of arr(ovpn!.groups)) {
       const g = rec(gRaw);
       if (!g) continue;
-      const group = str(g.display_name || g.name) || 'OpenVPN';
+      const group = str(g.display_name || g.name || g.server_title) || 'OpenVPN';
       for (const epRaw of arr(g.endpoints)) {
         const ep = rec(epRaw);
         if (!ep || !token) continue;
@@ -87,6 +91,7 @@ export function parseEylanSubpageData(json: JsonRecord, origin: string, fallback
             name: epName,
             filename: `${safeName(`${user}-${epName}`)}.ovpn`,
             downloadUrl: abs(`/download_multi_ovpn/${encodeURIComponent(token)}/${encodeURIComponent(user)}`, origin),
+            importUrl: importLink(''),
           });
           continue;
         }
@@ -105,6 +110,9 @@ export function parseEylanSubpageData(json: JsonRecord, origin: string, fallback
             downloadUrl: abs(
               `/download_specific_ovpn/${[token, user, epType, str(ep.id), port, protocol].map(encodeURIComponent).join('/')}`,
               origin,
+            ),
+            importUrl: importLink(
+              `/${[epType, str(ep.id), port, protocol].map(encodeURIComponent).join('/')}`,
             ),
           });
         }

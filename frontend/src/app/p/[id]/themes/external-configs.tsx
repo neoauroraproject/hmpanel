@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, Download, QrCode } from "lucide-react";
+import { Check, Copy, Download, QrCode, Smartphone } from "lucide-react";
 import { API_BASE } from "@/lib/api";
 import { useClientOutput } from "./portal-kit";
 
@@ -12,6 +12,8 @@ type ExternalConfigFile = {
   name: string;
   filename: string;
   configText?: string | null;
+  /** openvpn://import-profile/... — opens OpenVPN Connect and imports the profile. */
+  importUrl?: string | null;
 };
 
 type ExternalCredential = {
@@ -127,6 +129,16 @@ export function ExternalConfigsPanel({
                     <Download size={14} />
                     <span className="hidden sm:inline">{tf("دانلود", "Download")}</span>
                   </a>
+                  {file.importUrl ? (
+                    <a
+                      href={file.importUrl}
+                      className={buttonClassName}
+                      title={tf("افزودن مستقیم به OpenVPN", "Import into OpenVPN")}
+                    >
+                      <Smartphone size={14} />
+                      <span className="hidden sm:inline">{tf("افزودن به برنامه", "Import")}</span>
+                    </a>
+                  ) : null}
                   {file.configText ? (
                     <button
                       type="button"

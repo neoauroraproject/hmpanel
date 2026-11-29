@@ -109,6 +109,8 @@ export interface RemoteConfigFile {
   configText?: string | null;
   /** Absolute panel download URL when the body is not inline. */
   downloadUrl?: string | null;
+  /** App deep link that imports the profile directly (OpenVPN Connect: openvpn://import-profile/...). */
+  importUrl?: string | null;
 }
 
 /** Username/password protocols (L2TP, Cisco AnyConnect, OpenVPN auth). */

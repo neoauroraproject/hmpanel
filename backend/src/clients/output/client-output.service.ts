@@ -176,13 +176,13 @@ export class ClientOutputService {
     const [a, b] = await Promise.all([fromSubLink, fromDriver]);
     let value: RemoteConnectionConfigs | null = null;
     if (!emptyConfigs(a) && !emptyConfigs(b)) {
-      const count = (c: RemoteConnectionConfigs) =>
-        c.files.length + c.shareLinks.length + c.credentials.length;
-      const [main, other] = count(a!) >= count(b!) ? [a!, b!] : [b!, a!];
+      // Files from the sub link (same as the panel's own page, incl. app import links);
+      // links / logins from whichever source reports more.
+      const pick = <T,>(x: T[], y: T[]) => (x.length >= y.length ? x : y);
       value = {
-        files: main.files.length ? main.files : other.files,
-        shareLinks: main.shareLinks.length ? main.shareLinks : other.shareLinks,
-        credentials: main.credentials.length ? main.credentials : other.credentials,
+        files: a!.files.length ? a!.files : b!.files,
+        shareLinks: pick(a!.shareLinks, b!.shareLinks),
+        credentials: pick(a!.credentials, b!.credentials),
       };
     } else {
       value = !emptyConfigs(a) ? a : !emptyConfigs(b) ? b : null;
@@ -435,6 +435,7 @@ export class ClientOutputService {
           filename: f.filename,
           // WireGuard apps import by QR; OpenVPN profiles are download-only.
           configText: f.kind === 'wireguard' ? f.configText || null : null,
+          importUrl: f.importUrl || null,
         })),
         shareLinks: configs.shareLinks,
         credentials: configs.credentials,
