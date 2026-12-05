@@ -41,12 +41,19 @@ import {
 const GB = 1024 ** 3;
 const CLIENTS_PANEL_TAB_KEY = "hmpanel.clients.panelId";
 
-function readStoredPanelTab() {
-  if (typeof window === "undefined") return "";
+// Scoped per admin: a shared key let the super admin's pick leak into a
+// reseller's session in the same tab, filtering their list by a panel they
+// can't see (empty list).
+function panelTabKey(adminKey: string) {
+  return `${CLIENTS_PANEL_TAB_KEY}:${adminKey}`;
+}
+
+function readStoredPanelTab(adminKey: string) {
+  if (typeof window === "undefined" || !adminKey) return "";
   try {
     const fromUrl = new URLSearchParams(window.location.search).get("panelId");
     if (fromUrl) return fromUrl;
-    return sessionStorage.getItem(CLIENTS_PANEL_TAB_KEY) || "";
+    return sessionStorage.getItem(panelTabKey(adminKey)) || "";
   } catch {
     return "";
   }
@@ -65,9 +72,9 @@ function PanelSwitchSkeleton() {
   );
 }
 
-function writeStoredPanelTab(id: string) {
+function writeStoredPanelTab(adminKey: string, id: string) {
   try {
-    if (id) sessionStorage.setItem(CLIENTS_PANEL_TAB_KEY, id);
+    if (adminKey && id) sessionStorage.setItem(panelTabKey(adminKey), id);
   } catch {
     /* ignore */
   }
@@ -210,7 +217,8 @@ export default function ClientsPage() {
   const [search, setSearch] = useState("");
   const [adminId, setAdminId] = useState("");
   const [inboundId, setInboundId] = useState("");
-  const [panelId, setPanelId] = useState(readStoredPanelTab);
+  const panelTabOwner = adminUser?.id || "";
+  const [panelId, setPanelId] = useState(() => readStoredPanelTab(panelTabOwner));
   const isNativeTypeTab = panelId === "eylan" || panelId === "pasarguard";
   const [status, setStatus] = useState("");
   const [expiry, setExpiry] = useState("");
@@ -545,16 +553,16 @@ export default function ClientsPage() {
 
   useEffect(() => {
     if (!orderedDestinations.length) return;
-    const stored = readStoredPanelTab();
+    const stored = readStoredPanelTab(panelTabOwner);
     if (stored && orderedDestinations.includes(stored)) {
       if (panelId !== stored) setPanelId(stored);
       return;
     }
     if (!panelId || !orderedDestinations.includes(panelId)) {
       setPanelId(orderedDestinations[0]);
-      writeStoredPanelTab(orderedDestinations[0]);
+      writeStoredPanelTab(panelTabOwner, orderedDestinations[0]);
     }
-  }, [orderedDestinations, panelId]);
+  }, [orderedDestinations, panelId, panelTabOwner]);
 
   // Inbound filter options follow the selected panel
   const filterInbounds = useMemo(() => {
@@ -577,7 +585,7 @@ export default function ClientsPage() {
   const selectPanel = (nextPanelId: string) => {
     if (!nextPanelId) return;
     setPanelId(nextPanelId);
-    writeStoredPanelTab(nextPanelId);
+    writeStoredPanelTab(panelTabOwner, nextPanelId);
     setSelectedClients({});
     // Drop an inbound filter that belongs to another panel
     if (inboundId && nextPanelId) {
