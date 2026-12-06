@@ -8,6 +8,32 @@ All notable changes to this project will be documented in this file.
 3. Update this `CHANGELOG.md` file by adding a new section at the top for the new version.
 4. Create a GitHub Release with the new version tag (e.g., `v1.5.3`). This triggers the CI/CD pipeline to build and publish the new Docker image to GHCR.
 
+## [3.0.6] - 2026-12-06
+
+### PAYG
+- **رفع صفر ماندن مصرف حجمی PAYG:** متر PAYG مصرف کلاینت را از رکورد تنظیمات 3x-ui می‌خواند که شمارنده مصرف ندارد؛ نتیجه ۰ بود و مصرف واقعی ذخیره‌شده را هم صفر می‌کرد، پس هیچ مصرفی ثبت و کسر نمی‌شد. حالا از `/clients/traffic/{email}` خوانده می‌شود. (پرمیوم ۳.۰.۱۳ هم دیگر اجازه نمی‌دهد ۰/۰ مصرف ذخیره‌شده را پاک کند.) مصرف ثبت‌نشده قبلی در اولین دور متر یک‌جا محاسبه و از کیف پول کسر می‌شود.
+
+### ادمین‌ها و کلاینت‌ها
+- حذف ادمین دارای کلاینت (کلاینت‌ها فعال می‌مانند و نام ادمین گروهشان می‌شود)، حذف گروهی ادمین‌ها، و نمایش آنلاین‌ها فقط برای کلاینت‌های خود نماینده.
+- نماینده‌ها دیگر ادمین‌های دیگر را در فیلتر گروه نمی‌بینند؛ پنل انتخاب‌شده در صفحه کلاینت‌ها برای هر ادمین جدا ذخیره می‌شود.
+
+### اشتراک‌ها (Eylan / Pasarguard)
+- لینک اشتراک واقعی کلاینت‌های Eylan/Pasarguard نمایش داده می‌شود.
+- کانفیگ‌های WireGuard، OpenVPN و sing-box روی لینک اشتراک خودمان، از لینک اشتراک خود کلاینت خوانده می‌شود؛ دکمه «ورود به برنامه» برای پروفایل‌های OpenVPN.
+- هر لینک اشتراک فقط به یک سرویس وصل می‌شود؛ پاکسازی تکراری‌ها فقط داخل یک پنل.
+
+### PAYG
+- **PAYG volume usage stuck at zero fixed:** the PAYG meter read usage from 3x-ui's client settings record, which has no usage counters. It got 0 and also wiped the stored usage, so nothing was ever recorded or charged. It now reads `/clients/traffic/{email}`. (Premium 3.0.13 also stops a 0/0 reading from wiping stored usage.) Usage that was never billed is charged in one go on the first meter run.
+
+### Admins and clients
+- Delete admins that still have clients (clients keep running, grouped under the admin's username), bulk delete admins, resellers only see their own online clients.
+- Resellers no longer see other admins in the group filter; the selected panel on the clients page is remembered per admin.
+
+### Subscriptions (Eylan / Pasarguard)
+- The real Eylan/Pasarguard subscription link is shown.
+- WireGuard, OpenVPN and sing-box configs on our sub link, read from the client's own sub link; "Import into app" button for OpenVPN profiles.
+- One service per sub link; duplicate cleanup only within a panel.
+
 ## [3.0.5] - 2026-11-22
 
 ### نماینده‌ها

@@ -171,6 +171,25 @@ const PANEL_HTTPS_AGENT = new https.Agent({
   maxFreeSockets: 8,
 });
 
+/**
+ * up/down from a 3x-ui traffic-like object. Null when the object carries no
+ * counters at all, so callers never mistake a config record for zero usage.
+ */
+export function readTrafficCounters(
+  source: unknown,
+): { up: bigint; down: bigint } | null {
+  if (!source || typeof source !== 'object') return null;
+  const rec = source as Record<string, unknown>;
+  if (rec.up == null && rec.down == null) return null;
+  const up = Number(rec.up ?? 0);
+  const down = Number(rec.down ?? 0);
+  if (!Number.isFinite(up) || !Number.isFinite(down)) return null;
+  return {
+    up: BigInt(Math.max(0, Math.floor(up))),
+    down: BigInt(Math.max(0, Math.floor(down))),
+  };
+}
+
 function positiveByteCount(value: unknown): number {
   const n = Number(value ?? 0);
   return Number.isFinite(n) && n > 0 ? n : 0;
@@ -3866,23 +3885,36 @@ export class PanelsService implements OnModuleInit {
         if (!snap) return null;
         return { up: snap.up ?? 0n, down: snap.down ?? 0n };
       }
-      const endpoint = `${base}/panel/api/clients/get/${encodeURIComponent(trimmed)}`;
-      const res = await axios.get(endpoint, {
+      const encoded = encodeURIComponent(trimmed);
+      // /clients/traffic/{email} returns the ClientTraffic row (real up/down).
+      // /clients/get/{email} returns the client config record, which has no
+      // counters on 3.x. Reading it as 0/0 wiped PAYG usage, so it is only a
+      // fallback, and only when it actually carries counters.
+      try {
+        const res = await axios.get(
+          `${base}/panel/api/clients/traffic/${encoded}`,
+          { headers, httpsAgent: agent, timeout },
+        );
+        if (res.data?.success === true) {
+          const counters = readTrafficCounters(res.data.obj);
+          if (counters) return counters;
+        }
+      } catch {
+        /* try /clients/get */
+      }
+      const res = await axios.get(`${base}/panel/api/clients/get/${encoded}`, {
         headers,
         httpsAgent: agent,
         timeout,
       });
       if (res.data?.success !== true || res.data?.obj == null) return null;
-      const parsed = this.parseClientGetObj(res.data.obj);
-      const client = parsed.client;
-      if (!client) return null;
-      const up = Number(client.traffic?.up ?? client.up ?? 0);
-      const down = Number(client.traffic?.down ?? client.down ?? 0);
-      if (!Number.isFinite(up) || !Number.isFinite(down)) return null;
-      return {
-        up: BigInt(Math.max(0, Math.floor(up))),
-        down: BigInt(Math.max(0, Math.floor(down))),
-      };
+      const obj = res.data.obj;
+      const client = this.parseClientGetObj(obj).client;
+      return (
+        readTrafficCounters(client?.traffic) ||
+        readTrafficCounters(obj?.traffic) ||
+        readTrafficCounters(client)
+      );
     } catch {
       return null;
     }
