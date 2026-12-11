@@ -300,7 +300,7 @@ export default function TrafficPage() {
 
   const adminsQuery = useQuery({
     queryKey: ["admins-mini"],
-    queryFn: async () => (await api.get<Paginated<Admin>>("/admins?limit=1000")).data,
+    queryFn: async () => (await api.get<Paginated<Admin>>("/admins?limit=1000&status=active")).data,
     enabled: isSuper,
   });
 

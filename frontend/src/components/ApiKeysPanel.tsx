@@ -57,7 +57,7 @@ export function ApiKeysPanel() {
     queryKey: ["api-key-admins"],
     enabled: isSuper,
     queryFn: async () => {
-      const res = (await api.get("/admins")).data;
+      const res = (await api.get("/admins?limit=200&status=active")).data;
       const list = Array.isArray(res) ? res : res?.data ?? [];
       return list.map((a: AdminOption) => ({ id: a.id, username: a.username }));
     },

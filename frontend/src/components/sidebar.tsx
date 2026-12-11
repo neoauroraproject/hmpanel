@@ -13,6 +13,7 @@ import { useAppNav } from "@/hooks/useAppNav";
 import { useAppBrand } from "@/hooks/useAppBrand";
 import { NavSectionBlock } from "@/components/app-nav";
 import { TopUpNavButton } from "@/components/TopUpNavButton";
+import { PremiumUpsellButton } from "@/components/PremiumUpsellButton";
 
 export function Sidebar() {
   const t = useT();
@@ -32,6 +33,7 @@ export function Sidebar() {
 
       <nav className="flex-1 space-y-5 overflow-y-auto overflow-x-hidden px-2.5 py-4" aria-label={t("nav.menu")}>
         {showTopUp ? <TopUpNavButton variant="block" pending={rechargePendingCount} /> : null}
+        <PremiumUpsellButton variant="block" />
         {sections.map((section) => (
           <NavSectionBlock
             key={section.id}

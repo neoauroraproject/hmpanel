@@ -12,6 +12,7 @@ import { useAppNav } from "@/hooks/useAppNav";
 import { useAppBrand } from "@/hooks/useAppBrand";
 import { NavItemLink, NavSectionBlock } from "@/components/app-nav";
 import { TopUpNavButton } from "@/components/TopUpNavButton";
+import { PremiumUpsellButton } from "@/components/PremiumUpsellButton";
 import {
   DEFAULT_PINS_COMMUNITY,
   DEFAULT_PINS_PREMIUM,
@@ -500,6 +501,7 @@ export function ModernTopNav() {
 
       <div className="flex shrink-0 items-center gap-2">
         {showTopUp ? <TopUpNavButton variant="pill" pending={rechargePendingCount} /> : null}
+        <PremiumUpsellButton variant="pill" />
         <div className={clsx("flex h-11 w-11 items-center justify-center rounded-full [&>button]:rounded-full [&>button]:bg-transparent dark:[&>button]:bg-transparent", PILL_BAR)}>
           <ThemeToggle />
         </div>

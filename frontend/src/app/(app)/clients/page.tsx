@@ -224,11 +224,6 @@ export default function ClientsPage() {
   const [expiry, setExpiry] = useState("");
   const [trafficRange, setTrafficRange] = useState("");
   const [group, setGroup] = useState("");
-  const { data: groupList = [] } = useQuery<string[]>({
-    queryKey: ["client-groups"],
-    queryFn: async () => (await api.get<string[]>("/clients/groups")).data,
-    staleTime: 60_000,
-  });
 
   // Pagination State
   const [page, setPage] = useState(1);
@@ -327,8 +322,8 @@ export default function ClientsPage() {
 
   // Query options lists for filters
   const { data: adminsList } = useQuery<Paginated<Admin>>({
-    queryKey: ["admins-list"],
-    queryFn: async () => (await api.get<Paginated<Admin>>("/admins?limit=100")).data,
+    queryKey: ["admins-list", "active"],
+    queryFn: async () => (await api.get<Paginated<Admin>>("/admins?limit=200&status=active")).data,
     enabled: isSuperAdmin,
   });
 
@@ -794,24 +789,6 @@ export default function ClientsPage() {
           </option>
         ))}
       </MSelect>
-      {groupList.length ? (
-        <MSelect
-          label={t("clients.allGroups")}
-          value={group}
-          onChange={(v) => {
-            setGroup(v);
-            setPage(1);
-          }}
-          className="min-w-32"
-        >
-          <option value="">{t("clients.allGroups")}</option>
-          {groupList.map((g) => (
-            <option key={g} value={g}>
-              {g}
-            </option>
-          ))}
-        </MSelect>
-      ) : null}
     </>
   );
 
@@ -1620,25 +1597,6 @@ export default function ClientsPage() {
               ))}
             </select>
           </div>
-          {groupList.length ? (
-            <div>
-              <select
-                value={group}
-                onChange={(e) => {
-                  setGroup(e.target.value);
-                  setPage(1);
-                }}
-                className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-sm text-zinc-600 dark:text-zinc-300 outline-none focus:border-blue-500"
-              >
-                <option value="">{t("clients.allGroups")}</option>
-                {groupList.map((g) => (
-                  <option key={g} value={g}>
-                    {g}
-                  </option>
-                ))}
-              </select>
-            </div>
-          ) : null}
         </div>
 
         {(search || adminId || inboundId || status || expiry || trafficRange || group) && (

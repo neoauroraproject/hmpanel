@@ -72,7 +72,8 @@
     "sectionSettings": "Settings",
     "apiKeys": "API access",
     "topUp": "Top up account",
-    "topUpHint": "Add traffic and credit to your account"
+    "topUpHint": "Add traffic and credit to your account",
+    "getPremium": "Get Premium"
   },
   "common": {
     "save": "Save",
@@ -1894,5 +1895,17 @@
     "scopePlusNote": "Changes the admins' Panel Plus quota (Premium).",
     "delete": "Delete",
     "deleteConfirm": "Delete the {count} selected admins?\n\nTheir clients are not deleted and keep working on the servers. In the main Sanaei (3x-ui) panel they show under Groups by each admin's name (or the group you gave them), and here on the Clients page with the group filter.\nSuper admins and your own account are not deleted."
+  },
+  "premiumUpsell": {
+    "title": "Upgrade to HMPanel Premium",
+    "short": "Activate or buy a license",
+    "subtitle": "Enter your license key to unlock Premium right away, or contact support to buy one.",
+    "perks": {
+      "store": "Telegram store and bot with wallet",
+      "payg": "Pay-as-you-go services",
+      "marketing": "Automated marketing and polls",
+      "resellers": "Reseller credit and top-ups",
+      "panels": "External and native panels"
+    }
   }
 }

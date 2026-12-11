@@ -13,6 +13,7 @@ import { PanelBrandName, PanelLogo } from "@/components/PanelLogo";
 import { useAppNav } from "@/hooks/useAppNav";
 import { NavSectionBlock } from "@/components/app-nav";
 import { TopUpNavButton } from "@/components/TopUpNavButton";
+import { PremiumUpsellButton } from "@/components/PremiumUpsellButton";
 import { useMobileNavDrawer } from "@/store/mobileNav";
 
 const CLOSE_MS = 280;
@@ -190,6 +191,7 @@ export function MobileNav() {
               {showTopUp ? (
                 <TopUpNavButton variant="block" pending={rechargePendingCount} onNavigate={() => setIsOpen(false)} />
               ) : null}
+              <PremiumUpsellButton variant="block" onOpen={() => setIsOpen(false)} />
               {sections.map((section) => (
                 <NavSectionBlock
                   key={section.id}

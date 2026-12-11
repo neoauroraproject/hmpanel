@@ -8,6 +8,44 @@ All notable changes to this project will be documented in this file.
 3. Update this `CHANGELOG.md` file by adding a new section at the top for the new version.
 4. Create a GitHub Release with the new version tag (e.g., `v1.5.3`). This triggers the CI/CD pipeline to build and publish the new Docker image to GHCR.
 
+## [3.0.7] - 2026-12-11
+
+> با پرمیوم ۳.۰.۱۴ منتشر شده است؛ هر دو را با هم به‌روزرسانی کنید.
+
+### PAYG
+- **جلوگیری از کسر دوباره:** نسخه‌های قبلی هنگام خواندن مصرف ۰، نقطه «تا اینجا حساب شده» را هم صفر می‌کردند و مصرفِ قبلاً کسرشده دوباره کسر می‌شد. پرمیوم ۳.۰.۱۴ این نقطه را از سابقه کسرها بازیابی می‌کند و تا وقتی مصرف واقعی از پنل خوانده نشده، از صفر حساب نمی‌کند. بعد از به‌روزرسانی فقط مصرفِ واقعاً کسرنشده یک‌جا محاسبه می‌شود.
+
+### پرمیوم
+- دکمه واضح «خرید پرمیوم» در منو (بالا، کناری و موبایل) برای پنل‌های بدون لایسنس که پنجره فعال‌سازی/خرید لایسنس را باز می‌کند.
+- **تمدید خودکار از کیف پول:** ربات ۱ تا ۲ روز بعد از خرید پیشنهاد فعال‌سازی می‌دهد؛ وقتی حدود ۱۰۰ مگ یا ۳۰ دقیقه باقی بماند، آخرین پلن مشتری از کیف پول تمدید می‌شود (قابل تنظیم در تنظیمات فروشگاه ← تلگرام).
+- **بازاریابی خودکار:** شرط‌های متعدد برای هر پیام (سرویس فعال، PAYG، تعداد/مبلغ خرید، موجودی کیف پول، روز از آخرین خرید، روز تا انقضا، منبع) و رویدادهای جدید (شارژ کیف پول، شروع/تعلیق PAYG، ۳۰ روز بدون خرید).
+- **نظرسنجی‌ها:** افزودن، حذف و ویرایش گزینه‌ها، نظرسنجی سفارشی با پاسخ تشکر.
+- **آمار بازاریابی دقیق‌تر:** فقط پرداخت‌های واقعی (بدون تست و سفارش رایگان) و هر سفارش فقط یک‌بار به آخرین پیام ۷ روز قبلش نسبت داده می‌شود؛ «مشتریان پرداخت‌کننده جدید» و نرخ تبدیل ثبت‌نام به خرید.
+- عکس‌های ارسالی مشتری در پشتیبانی در پنل و تلگرام ادمین نمایش داده می‌شود.
+- حذف دسته‌بندی در محصولات دیجیتال.
+- فاصله تب‌های بخش مشتریان فروشگاه با کادرهای آمار.
+
+### ادمین‌ها و کلاینت‌ها
+- ادمین‌های غیرفعال دیگر در صفحه شارژ اعتبار و لیست‌های انتخاب ادمین نمایش داده نمی‌شوند.
+- حذف فیلتر «گروه‌ها» از صفحه کلاینت‌ها.
+
+### PAYG
+- **No double billing:** older builds reset the "billed up to here" mark to 0 whenever they read 0 usage, so already-billed traffic was charged again. Premium 3.0.14 restores the mark from the billing history and never bills from 0 without a real panel read. After updating, only genuinely unbilled usage is charged in one go.
+
+### Premium
+- A clear "Get Premium" button in the menu (top bar, sidebar and mobile) on unlicensed panels, opening the license activation / purchase dialog.
+- **Wallet auto-renew:** the bot offers it 1–2 days after a purchase; at about 100 MB or 30 minutes left, the customer's last plan is renewed from the wallet (configurable in Store settings → Telegram).
+- **Automated marketing:** multiple conditions per message (active service, PAYG, order count/total, wallet balance, days since last purchase, days to expiry, source) and new triggers (wallet top-up, PAYG started/suspended, 30 days without a purchase).
+- **Polls:** add, remove and edit answers; custom polls with a thank-you reply.
+- **More accurate marketing stats:** only real payments count (no tests or free orders), each order is credited once to the last message in the 7 days before it; new paying customers and signup → paid conversion.
+- Photos customers send to support now show in the panel and in the admin's Telegram.
+- Delete categories in digital products.
+- Spacing between the store customers tabs and the stat boxes.
+
+### Admins and clients
+- Disabled admins no longer appear on the credit top-up page or in admin pickers.
+- The "Groups" filter is removed from the clients page.
+
 ## [3.0.6] - 2026-12-06
 
 ### PAYG
