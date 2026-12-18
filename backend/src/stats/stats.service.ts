@@ -291,7 +291,10 @@ export class StatsService {
         enable: true,
         flow: true,
         limitIp: true,
-        inbounds: { include: { inbound: { include: { panel: true } } } },
+        // No inbounds here: each Inbound.settings holds that inbound's whole
+        // client list, so including it per client grows with clients² and
+        // ran the backend out of heap. Inbounds are loaded below for the
+        // few priority clients only.
       },
     });
 
@@ -311,21 +314,22 @@ export class StatsService {
     startMonth.setDate(1);
     startMonth.setHours(0, 0, 0, 0);
 
-    const transactions = await this.prisma.trafficTransaction.findMany({
-      where: {
-        type: 'USAGE_CHARGE',
-        createdAt: { gte: startMonth },
-        client: { adminId },
-      },
-      select: { amount: true, createdAt: true },
-    });
-
-    for (const t of transactions) {
-      monthlyUsage += t.amount;
-      if (t.createdAt >= startToday) {
-        todayUsage += t.amount;
-      }
-    }
+    const usageWhere = {
+      type: 'USAGE_CHARGE' as const,
+      client: { adminId },
+    };
+    const [monthAgg, todayAgg] = await Promise.all([
+      this.prisma.trafficTransaction.aggregate({
+        where: { ...usageWhere, createdAt: { gte: startMonth } },
+        _sum: { amount: true },
+      }),
+      this.prisma.trafficTransaction.aggregate({
+        where: { ...usageWhere, createdAt: { gte: startToday } },
+        _sum: { amount: true },
+      }),
+    ]);
+    monthlyUsage = monthAgg._sum.amount ?? 0n;
+    todayUsage = todayAgg._sum.amount ?? 0n;
 
     const now = Date.now();
     const SEVEN_DAYS = 7 * 24 * 60 * 60 * 1000;
@@ -377,7 +381,7 @@ export class StatsService {
           enable: c.enable,
           flow: c.flow,
           limitIp: c.limitIp,
-          inbounds: c.inbounds,
+          inbounds: [] as unknown[],
           reasons: {
             depleted: isDepleted,
             disabled: isDisabled,
@@ -402,6 +406,19 @@ export class StatsService {
       };
       return score(b) - score(a);
     });
+
+    const priorityClients = attentionClients.slice(0, 5);
+    if (priorityClients.length > 0) {
+      const withInbounds = await this.prisma.client.findMany({
+        where: { id: { in: priorityClients.map((c) => c.id) } },
+        select: {
+          id: true,
+          inbounds: { include: { inbound: { include: { panel: true } } } },
+        },
+      });
+      const byId = new Map(withInbounds.map((c) => [c.id, c.inbounds]));
+      for (const c of priorityClients) c.inbounds = byId.get(c.id) ?? [];
+    }
 
     const summary = calculateAdminTrafficSummary(
       admin.totalAssigned,
@@ -460,7 +477,7 @@ export class StatsService {
         depleted: depletedCount,
         cleanupCandidates: cleanupCandidatesCount,
       },
-      priorityClients: attentionClients.slice(0, 5),
+      priorityClients,
       clientEmails: clients.map((c) => c.email),
     };
   }
