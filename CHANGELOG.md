@@ -8,6 +8,16 @@ All notable changes to this project will be documented in this file.
 3. Update this `CHANGELOG.md` file by adding a new section at the top for the new version.
 4. Create a GitHub Release with the new version tag (e.g., `v1.5.3`). This triggers the CI/CD pipeline to build and publish the new Docker image to GHCR.
 
+## [3.0.8] - 2026-12-18
+
+### پایداری
+- **رفع قطعی پنل:** در پنل‌هایی با تعداد زیاد کلاینت، باز کردن داشبورد یا صفحه کلاینت‌ها حافظه بک‌اند را پر می‌کرد (`JavaScript heap out of memory`) و پنل چند ثانیه قطع می‌شد؛ در این فاصله درخواست‌ها و ورود با خطای ۵۰۲ رد می‌شدند. آمار این صفحه‌ها دیگر تنظیمات inboundها را برای تک‌تک کلاینت‌ها بارگذاری نمی‌کند و مصرف امروز و این ماه مستقیم در دیتابیس جمع زده می‌شود.
+- پنجره «نسخه جدید» تغییرات همین نسخه را نشان می‌دهد.
+
+### Stability
+- **Panel outages fixed:** on panels with many clients, opening the dashboard or the clients page filled the backend memory (`JavaScript heap out of memory`) and the panel dropped for a few seconds, rejecting requests and logins with 502. These stats no longer load inbound settings for every client, and today's and this month's usage are summed in the database.
+- The "New version" dialog now shows this version's changes.
+
 ## [3.0.7] - 2026-12-11
 
 > با پرمیوم ۳.۰.۱۴ منتشر شده است؛ هر دو را با هم به‌روزرسانی کنید.
