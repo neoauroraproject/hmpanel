@@ -8,6 +8,18 @@ All notable changes to this project will be documented in this file.
 3. Update this `CHANGELOG.md` file by adding a new section at the top for the new version.
 4. Create a GitHub Release with the new version tag (e.g., `v1.5.3`). This triggers the CI/CD pipeline to build and publish the new Docker image to GHCR.
 
+## [3.0.9] - 2026-12-19
+
+### کلاینت‌ها
+- **نمایش جداگانه HWID:** عدد «IP متصل» فقط IPهای زنده را نشان می‌دهد و ربطی به محدودیت HWID ندارد. حالا کنار آن، نشان جداگانه‌ای تعداد دستگاه‌های ثبت‌شده را در برابر «کاربر مجاز» نشان می‌دهد (مثلاً ۲/۳) و وقتی ظرفیت پر شود نارنجی می‌شود. فقط برای پنل‌های ۳x-ui نسخه ۳.۷ به بالا که HWID دارند؛ برای کلاینت‌های همان صفحه گرفته می‌شود و هر دقیقه به‌روز می‌شود.
+- پنجره اتصال‌ها حالا دو بخش جدا دارد: IPهای متصل، و دستگاه‌های ثبت‌شده با مدل، سیستم‌عامل، آخرین اتصال و اثر انگشت کوتاه.
+- **رفع:** اطلاعات دستگاه HWID هیچ‌وقت بارگذاری نمی‌شد، چون درخواست با GET فرستاده می‌شد و ۳x-ui فقط POST قبول می‌کند.
+
+### Clients
+- **HWID shown separately:** the "IP connected" count only covers live IPs and never reflected the HWID limit. A separate badge next to it now shows registered devices against "allowed users" (e.g. 2/3), amber when full. Only on 3x-ui 3.7+ panels with HWID; fetched for the clients on the current page and refreshed every minute.
+- The connections dialog now has two sections: connected IPs, and registered devices with model, OS, last seen and a short fingerprint.
+- **Fix:** HWID device info never loaded because the request used GET; 3x-ui only accepts POST.
+
 ## [3.0.8] - 2026-12-18
 
 ### پایداری

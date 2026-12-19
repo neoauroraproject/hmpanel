@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, ExternalLink, Gauge, Gem, ShieldCheck, Sparkles, X } from "lucide-react";
+import { ArrowRight, ExternalLink, Gem, Globe, Smartphone, Sparkles, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/store/auth";
 import { useT } from "@/i18n";
@@ -49,8 +49,8 @@ export function WhatsNewModal() {
   }, [open]);
 
   const points = [
-    { icon: ShieldCheck, title: t("whatsNew.p1Title"), text: t("whatsNew.p1") },
-    { icon: Gauge, title: t("whatsNew.p2Title"), text: t("whatsNew.p2") },
+    { icon: Smartphone, title: t("whatsNew.p1Title"), text: t("whatsNew.p1") },
+    { icon: Globe, title: t("whatsNew.p2Title"), text: t("whatsNew.p2") },
   ];
 
   return (
