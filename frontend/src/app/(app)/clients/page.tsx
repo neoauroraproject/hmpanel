@@ -35,6 +35,7 @@ import {
   ModernClientsRail,
   ModernClientsTop,
   OwnerChip,
+  HwidBadge,
   clientStatus,
 } from "./ModernClientsParts";
 
@@ -211,6 +212,7 @@ export default function ClientsPage() {
   const [onlineSessionsClient, setOnlineSessionsClient] = useState<{
     email: string;
     label: string;
+    hwidLimit?: number;
   } | null>(null);
 
   // Filter States
@@ -319,6 +321,25 @@ export default function ClientsPage() {
   });
 
   const displayClients = data?.data ?? [];
+
+  // Registered HWID devices (3x-ui 3.7+). 3x-ui has no bulk list, so only the
+  // clients on screen are asked for; panels without HWID are left out.
+  const hwidEmailsKey = Array.from(new Set(displayClients.map((c) => c.email.trim())))
+    .sort()
+    .join("\n");
+  const hwidEmails = useMemo(
+    () => (hwidEmailsKey ? hwidEmailsKey.split("\n") : []),
+    [hwidEmailsKey],
+  );
+  const hwidUsageQuery = useQuery({
+    queryKey: ["hwid-usage", hwidEmails],
+    queryFn: async () =>
+      (await api.post<Record<string, number>>("/panels/hwid-usage", { emails: hwidEmails })).data,
+    enabled: hwidEmails.length > 0,
+    refetchInterval: 60000,
+    staleTime: 30000,
+  });
+  const hwidUsage = hwidUsageQuery.data ?? {};
 
   // Query options lists for filters
   const { data: adminsList } = useQuery<Paginated<Admin>>({
@@ -943,12 +964,18 @@ export default function ClientsPage() {
                 const emailKey = c.email.trim().toLowerCase();
                 const isOnline = onlineClients.includes(emailKey);
                 const ipCount = onlineIps[emailKey] || onlineIps[c.email.trim()] || 0;
+                const hwidCount = hwidUsage[emailKey];
+                const hwid =
+                  hwidCount === undefined
+                    ? null
+                    : { count: hwidCount, limit: Number(c.limitIp || 0) };
                 const openOnlineSessions = (e: React.MouseEvent) => {
                   e.stopPropagation();
-                  if (!isOnline && ipCount <= 0) return;
+                  if (!isOnline && ipCount <= 0 && !hwid) return;
                   setOnlineSessionsClient({
                     email: c.email.trim(),
                     label: c.remark || c.email,
+                    hwidLimit: hwid?.limit,
                   });
                 };
                 return (
@@ -1000,6 +1027,7 @@ export default function ClientsPage() {
                                 remark={c.remark}
                                 online={isOnline}
                                 ipCount={ipCount}
+                                hwid={hwid}
                                 onSessions={openOnlineSessions}
                                 panelName={!panelId && accessiblePanels.length > 1 ? (c.inbound?.panel?.name || (c as any).panel?.name) : null}
                               />
@@ -1038,6 +1066,9 @@ export default function ClientsPage() {
                                   </button>
                                 )}
                               </div>
+                            )}
+                            {hwid && (
+                              <HwidBadge count={hwid.count} limit={hwid.limit} onClick={openOnlineSessions} />
                             )}
                           </div>
                           
@@ -1894,6 +1925,7 @@ export default function ClientsPage() {
         <OnlineSessionsModal
           email={onlineSessionsClient.email}
           label={onlineSessionsClient.label}
+          hwidLimit={onlineSessionsClient.hwidLimit ?? 0}
           onClose={() => setOnlineSessionsClient(null)}
         />
       )}
@@ -3583,13 +3615,25 @@ type OnlineSession = {
   hwid?: string | null;
 };
 
+type HwidDeviceRow = {
+  id: string | null;
+  fingerprint: string | null;
+  model: string | null;
+  os: string | null;
+  userAgent: string | null;
+  firstSeen: number | null;
+  lastSeen: number | null;
+};
+
 function OnlineSessionsModal({
   email,
   label,
+  hwidLimit,
   onClose,
 }: {
   email: string;
   label: string;
+  hwidLimit: number;
   onClose: () => void;
 }) {
   const t = useT();
@@ -3597,14 +3641,18 @@ function OnlineSessionsModal({
     queryKey: ["online-sessions", email],
     queryFn: async () =>
       (
-        await api.get<{ email: string; sessions: OnlineSession[] }>(
-          `/panels/online-sessions?email=${encodeURIComponent(email)}`,
-        )
+        await api.get<{
+          email: string;
+          sessions: OnlineSession[];
+          hwid?: { supported: boolean; devices: HwidDeviceRow[] };
+        }>(`/panels/online-sessions?email=${encodeURIComponent(email)}`)
       ).data,
     refetchInterval: 10000,
   });
 
   const sessions = sessionsQuery.data?.sessions ?? [];
+  const hwid = sessionsQuery.data?.hwid;
+  const devices = hwid?.devices ?? [];
 
   return (
     <div
@@ -3651,43 +3699,78 @@ function OnlineSessionsModal({
           <p className="py-6 text-center text-sm text-red-400">
             {t("clients.onlineSessionsLoadFailed")}
           </p>
-        ) : sessions.length === 0 ? (
-          <p className="py-6 text-center text-sm text-zinc-500">
-            {t("clients.onlineSessionsEmpty")}
-          </p>
         ) : (
-          <ul className="space-y-2 max-h-[50dvh] overflow-y-auto">
-            {sessions.map((s, idx) => (
-              <li
-                key={`${s.ip}-${s.hwid || idx}`}
-                className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-2.5"
-              >
-                <div className="flex items-center gap-2 text-sm font-semibold text-zinc-800 dark:text-zinc-100">
-                  <Globe size={14} className="text-emerald-500 shrink-0" />
-                  <span className="truncate">
-                    {t("clients.onlineSessionIp")}: {s.ip}
-                  </span>
-                </div>
-                {(s.device || s.hwid) && (
-                  <div className="mt-1.5 space-y-1 text-xs text-zinc-500">
-                    {s.device ? (
-                      <div className="flex items-center gap-1.5">
-                        <Smartphone size={12} className="shrink-0" />
-                        <span className="truncate">
-                          {t("clients.onlineSessionDevice")}: {s.device}
-                        </span>
+          <div className="space-y-4 max-h-[55dvh] overflow-y-auto">
+            <section>
+              <h4 className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-zinc-600 dark:text-zinc-300">
+                <Globe size={13} className="text-emerald-500" />
+                {t("clients.onlineIpsHeading", { count: sessions.length })}
+              </h4>
+              {sessions.length === 0 ? (
+                <p className="rounded-xl border border-dashed border-zinc-200 dark:border-zinc-800 py-3 text-center text-xs text-zinc-500">
+                  {t("clients.onlineSessionsEmpty")}
+                </p>
+              ) : (
+                <ul className="space-y-2">
+                  {sessions.map((s, idx) => (
+                    <li
+                      key={`${s.ip}-${idx}`}
+                      className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-2"
+                    >
+                      <div className="truncate text-sm font-semibold text-zinc-800 dark:text-zinc-100" dir="ltr">
+                        {s.ip}
                       </div>
-                    ) : null}
-                    {s.hwid ? (
-                      <div className="truncate font-mono text-[11px]">
-                        {t("clients.onlineSessionHwid")}: {s.hwid}
-                      </div>
-                    ) : null}
-                  </div>
+                      {s.device ? (
+                        <div className="mt-0.5 truncate text-xs text-zinc-500">{s.device}</div>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            {hwid?.supported ? (
+              <section>
+                <h4 className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-zinc-600 dark:text-zinc-300">
+                  <Smartphone size={13} className="text-indigo-500" />
+                  {hwidLimit > 0
+                    ? t("clients.hwidHeading", { count: devices.length, limit: hwidLimit })
+                    : t("clients.hwidHeadingUnlimited", { count: devices.length })}
+                </h4>
+                <p className="mb-2 text-[11px] leading-5 text-zinc-500">{t("clients.hwidExplain")}</p>
+                {devices.length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-zinc-200 dark:border-zinc-800 py-3 text-center text-xs text-zinc-500">
+                    {t("clients.hwidEmpty")}
+                  </p>
+                ) : (
+                  <ul className="space-y-2">
+                    {devices.map((d, idx) => (
+                      <li
+                        key={d.id ?? d.fingerprint ?? idx}
+                        className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-2"
+                      >
+                        <div className="truncate text-sm font-semibold text-zinc-800 dark:text-zinc-100" dir="auto">
+                          {d.model || d.os || d.userAgent || t("clients.hwidUnknownDevice")}
+                        </div>
+                        <div className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-zinc-500" dir="auto">
+                          {d.model && d.os ? <span>{d.os}</span> : null}
+                          {d.userAgent && (d.model || d.os) ? <span className="truncate">{d.userAgent}</span> : null}
+                        </div>
+                        <div className="mt-0.5 flex flex-wrap gap-x-2 text-[11px] text-zinc-500">
+                          {d.lastSeen ? (
+                            <span>{t("clients.hwidLastSeen", { date: formatDate(d.lastSeen) })}</span>
+                          ) : null}
+                          {d.fingerprint ? (
+                            <span className="font-mono" dir="ltr">{d.fingerprint}</span>
+                          ) : null}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
                 )}
-              </li>
-            ))}
-          </ul>
+              </section>
+            ) : null}
+          </div>
         )}
 
         <button

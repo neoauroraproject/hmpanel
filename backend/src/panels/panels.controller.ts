@@ -130,6 +130,19 @@ export class PanelsController {
     return this.panelsService.getOnlineClientIps();
   }
 
+  @Post('hwid-usage')
+  @Roles('SUPER_ADMIN', 'RESELLER')
+  @ApiOperation({
+    summary: 'Registered HWID device counts for the given client emails',
+  })
+  getHwidUsage(@Req() req: AuthRequest, @Body() dto: { emails?: string[] }) {
+    const emails = Array.isArray(dto?.emails) ? dto.emails : [];
+    return this.panelsService.getHwidUsage(
+      emails,
+      req.user.role === 'SUPER_ADMIN' ? undefined : req.user.id,
+    );
+  }
+
   @Get('online-sessions')
   @Roles('SUPER_ADMIN', 'RESELLER')
   @ApiOperation({

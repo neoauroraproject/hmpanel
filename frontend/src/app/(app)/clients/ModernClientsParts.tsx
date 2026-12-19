@@ -4,7 +4,7 @@
 
 import { useState } from "react";
 import { clsx } from "clsx";
-import { CalendarDays, Database, HardDrive, Infinity as InfinityIcon, RotateCcw, Users, Wifi } from "lucide-react";
+import { CalendarDays, Database, HardDrive, Infinity as InfinityIcon, RotateCcw, Smartphone, Users, Wifi } from "lucide-react";
 import { formatBytes, formatDate } from "@/lib/format";
 import { useT } from "@/i18n";
 import {
@@ -255,11 +255,44 @@ export function ModernAccountCard({
   );
 }
 
+/** Registered HWID devices vs the client's device limit (0 = unlimited). */
+export function HwidBadge({
+  count,
+  limit,
+  onClick,
+}: {
+  count: number;
+  limit: number;
+  onClick: (e: React.MouseEvent) => void;
+}) {
+  const t = useT();
+  const full = limit > 0 && count >= limit;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      dir="ltr"
+      className={clsx(
+        "inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded-full px-1.5 py-px text-[10px] font-semibold tabular-nums transition-colors",
+        full
+          ? "bg-amber-500/15 text-amber-700 hover:bg-amber-500/25 dark:text-amber-300"
+          : "bg-indigo-500/12 text-indigo-700 hover:bg-indigo-500/20 dark:text-indigo-300",
+        M_FOCUS,
+      )}
+      title={limit > 0 ? t("clients.hwidTitle", { count, limit }) : t("clients.hwidTitleUnlimited", { count })}
+    >
+      <Smartphone size={10} aria-hidden />
+      {limit > 0 ? `${count}/${limit}` : count}
+    </button>
+  );
+}
+
 export function ClientIdentity({
   name,
   remark,
   online,
   ipCount,
+  hwid,
   onSessions,
   panelName,
 }: {
@@ -267,6 +300,7 @@ export function ClientIdentity({
   remark?: string | null;
   online: boolean;
   ipCount: number;
+  hwid?: { count: number; limit: number } | null;
   onSessions: (e: React.MouseEvent) => void;
   panelName?: string | null;
 }) {
@@ -289,6 +323,7 @@ export function ClientIdentity({
               {t("clients.ipShort", { count: ipCount })}
             </button>
           ) : null}
+          {hwid ? <HwidBadge count={hwid.count} limit={hwid.limit} onClick={onSessions} /> : null}
         </div>
         {remark || panelName ? (
           <div className={clsx("mt-0.5 flex min-w-0 items-center gap-1.5 text-[11.5px]", M_MUTED)}>

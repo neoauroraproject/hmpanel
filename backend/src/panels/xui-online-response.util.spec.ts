@@ -3,6 +3,7 @@ import {
   extractOnlineIpCounts,
   extractOnlineIpDetails,
   extractHwidDevices,
+  extractHwidRegistrations,
 } from './xui-online-response.util';
 
 describe('extractOnlineEmails', () => {
@@ -81,5 +82,49 @@ describe('extractHwidDevices', () => {
       { hwid: 'h1', device: 'Android', ip: '1.2.3.4' },
       { hwid: 'plain-hwid', device: null, ip: null },
     ]);
+  });
+});
+
+describe('extractHwidRegistrations', () => {
+  it('reads the 3x-ui hwids response', () => {
+    expect(
+      extractHwidRegistrations({
+        success: true,
+        obj: [
+          {
+            id: 1,
+            firstSeen: 1735000000000,
+            lastSeen: 1735100000000,
+            userAgent: 'Happ/1.0',
+            deviceOs: 'android',
+            osVersion: '15',
+            deviceModel: 'Pixel 9',
+            fingerprint: '6ad17c93e821',
+          },
+        ],
+      }),
+    ).toEqual([
+      {
+        id: '1',
+        fingerprint: '6ad17c93e821',
+        model: 'Pixel 9',
+        os: 'android 15',
+        userAgent: 'Happ/1.0',
+        firstSeen: 1735000000000,
+        lastSeen: 1735100000000,
+      },
+    ]);
+  });
+
+  it('accepts seconds timestamps and missing fields', () => {
+    const [d] = extractHwidRegistrations([{ id: 7, lastSeen: 1735100000 }]);
+    expect(d.lastSeen).toBe(1735100000000);
+    expect(d.model).toBeNull();
+    expect(d.os).toBeNull();
+  });
+
+  it('returns no devices for an empty or null list', () => {
+    expect(extractHwidRegistrations([])).toEqual([]);
+    expect(extractHwidRegistrations(null)).toEqual([]);
   });
 });

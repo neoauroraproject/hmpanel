@@ -240,3 +240,68 @@ function listSessions(value: unknown): OnlineSession[] {
   }
   return [];
 }
+
+/** One device registered under a client's HWID limit (3x-ui 3.7+). */
+export type HwidDevice = {
+  id: string | null;
+  fingerprint: string | null;
+  model: string | null;
+  os: string | null;
+  userAgent: string | null;
+  firstSeen: number | null;
+  lastSeen: number | null;
+};
+
+const strOrNull = (v: unknown): string | null => {
+  if (v == null) return null;
+  const s = String(v).trim();
+  return s ? s : null;
+};
+
+const msOrNull = (v: unknown): number | null => {
+  const n = Number(v);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  // 3x-ui sends ms; accept seconds too.
+  return n < 1e12 ? n * 1000 : n;
+};
+
+/**
+ * Parses POST /panel/api/clients/hwids/{email}: registered devices, e.g.
+ * [{ id, firstSeen, lastSeen, userAgent, deviceOs, osVersion, deviceModel, fingerprint }].
+ * These are device slots taken under limitHwid, not live connections.
+ */
+export function extractHwidRegistrations(obj: unknown): HwidDevice[] {
+  const root = unwrapObj(obj);
+  const rows: unknown[] = Array.isArray(root)
+    ? root
+    : root && typeof root === 'object' && Array.isArray((root as any).list)
+      ? (root as any).list
+      : root && typeof root === 'object' && Array.isArray((root as any).devices)
+        ? (root as any).devices
+        : [];
+  const out: HwidDevice[] = [];
+  for (const row of rows) {
+    if (row == null) continue;
+    if (typeof row === 'string') {
+      const s = row.trim();
+      if (s) {
+        out.push({ id: null, fingerprint: s, model: null, os: null, userAgent: null, firstSeen: null, lastSeen: null });
+      }
+      continue;
+    }
+    if (typeof row !== 'object') continue;
+    const rec = row as Record<string, unknown>;
+    const osName = strOrNull(rec.deviceOs ?? rec.os ?? rec.platform);
+    const osVersion = strOrNull(rec.osVersion);
+    out.push({
+      id: strOrNull(rec.id),
+      fingerprint: strOrNull(rec.fingerprint ?? rec.hwid),
+      model: strOrNull(rec.deviceModel ?? rec.model ?? rec.device ?? rec.deviceName),
+      os: osName ? (osVersion ? `${osName} ${osVersion}` : osName) : null,
+      userAgent: strOrNull(rec.userAgent ?? rec.ua),
+      firstSeen: msOrNull(rec.firstSeen),
+      lastSeen: msOrNull(rec.lastSeen),
+    });
+  }
+  return out;
+}

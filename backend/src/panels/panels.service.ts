@@ -37,10 +37,11 @@ import { flatCapabilitiesFor } from './native/panel-capability.catalog';
 import { generatePanelKey } from './native/panel-identity.util';
 import { allowedUsersFromXuiClient } from '../clients/limit-mapper.util';
 import {
-  extractHwidDevices,
+  extractHwidRegistrations,
   extractOnlineEmails,
   extractOnlineIpCounts,
   extractOnlineIpDetails,
+  type HwidDevice,
   type OnlineSession,
 } from './xui-online-response.util';
 import { buildConnectionExtrasEnvelope, connectionExtrasContentEqual } from '../clients/output/connection-extras';
@@ -232,6 +233,30 @@ function liveClientQuota(source: any): {
 
 export type PanelSyncMode = 'full' | 'traffic';
 
+const HWID_PANEL_SELECT = {
+  id: true,
+  apiToken: true,
+  apiBaseUrl: true,
+  url: true,
+  panelType: true,
+  capabilities: true,
+} as const;
+
+type HwidPanel = {
+  id: string;
+  apiToken: string | null;
+  apiBaseUrl: string | null;
+  url: string;
+  panelType: string;
+  capabilities: unknown;
+};
+
+function panelSupportsHwid(panel: HwidPanel): boolean {
+  if (isExternalPanelType(panel.panelType)) return false;
+  const caps = (panel.capabilities || {}) as Record<string, unknown>;
+  return caps.hwidsApi === true;
+}
+
 @Injectable()
 export class PanelsService implements OnModuleInit {
   private readonly logger = new Logger(PanelsService.name);
@@ -241,6 +266,12 @@ export class PanelsService implements OnModuleInit {
   > = {};
   private onlineIpsCache: { data: Record<string, number>; timestamp: number } =
     { data: {}, timestamp: 0 };
+  /** Registered HWID devices per `${panelId}|${email}`; 3x-ui has no bulk list. */
+  private hwidDevicesCache = new Map<
+    string,
+    { devices: HwidDevice[]; at: number }
+  >();
+
   private onlineSessionsCache: {
     data: Record<string, OnlineSession[]>;
     timestamp: number;
@@ -5266,18 +5297,19 @@ export class PanelsService implements OnModuleInit {
   }
 
   /**
-   * Live online sessions (IP + optional device/hwid) for one client email.
-   * Soft-fails per panel; returns whatever 3x-ui exposes.
+   * Live IP sessions for one client email, plus its registered HWID devices
+   * on panels that have the HWID API. Soft-fails per panel.
    */
   async getOnlineSessionsForEmail(email: string): Promise<{
     email: string;
     sessions: OnlineSession[];
+    hwid: { supported: boolean; devices: HwidDevice[] };
   }> {
     const normalized = String(email || '')
       .trim()
       .toLowerCase();
     if (!normalized) {
-      return { email: '', sessions: [] };
+      return { email: '', sessions: [], hwid: { supported: false, devices: [] } };
     }
 
     const now = Date.now();
@@ -5293,80 +5325,103 @@ export class PanelsService implements OnModuleInit {
       this.onlineIpsCache = { data: counts, timestamp: Date.now() };
     }
 
-    let sessions = [...(allDetails[normalized] || [])];
-
-    // Enrich with HWID/device info when panels expose the hwids API.
-    const panels = await this.prisma.panel.findMany({
-      where: { status: 'online' },
-      select: {
-        id: true,
-        apiToken: true,
-        apiBaseUrl: true,
-        url: true,
-        panelType: true,
-        capabilities: true,
-        apiVersion: true,
+    // HWID devices are registered slots, not live connections, so they are
+    // returned next to the IP sessions instead of being merged into them.
+    const sessions = [...(allDetails[normalized] || [])];
+    const hwidClients = await this.prisma.client.findMany({
+      where: {
+        email: { equals: normalized, mode: 'insensitive' },
+        panel: { status: 'online' },
       },
+      select: { email: true, panel: { select: HWID_PANEL_SELECT } },
     });
-
-    for (const p of panels) {
-      if (isExternalPanelType(p.panelType)) continue;
-      const caps = (p.capabilities || {}) as Record<string, unknown>;
-      if (caps.hwidsApi !== true) continue;
-      try {
-        const apiBaseUrl = resolvePanelApiBaseUrl(p);
-        const res = await axios.get(
-          `${apiBaseUrl}/panel/api/clients/hwids/${encodeURIComponent(normalized)}`,
-          {
-            headers: {
-              Authorization: p.apiToken ? `Bearer ${p.apiToken}` : undefined,
-            },
-            timeout: 5000,
-          },
-        );
-        if (!res.data?.success) continue;
-        const devices = extractHwidDevices(res.data.obj ?? res.data);
-        for (const d of devices) {
-          if (d.ip) {
-            const existing = sessions.find((s) => s.ip === d.ip);
-            if (existing) {
-              if (!existing.device && d.device) existing.device = d.device;
-              if (!existing.hwid && d.hwid) existing.hwid = d.hwid;
-            } else {
-              sessions.push({
-                ip: d.ip,
-                device: d.device ?? null,
-                hwid: d.hwid ?? null,
-              });
-            }
-          } else if (d.device || d.hwid) {
-            // Device without IP — attach to first session missing device, or append placeholder.
-            const bare = sessions.find((s) => !s.device && !s.hwid);
-            if (bare) {
-              bare.device = d.device ?? bare.device;
-              bare.hwid = d.hwid ?? bare.hwid;
-            } else if (sessions.length === 0) {
-              sessions.push({
-                ip: '—',
-                device: d.device ?? null,
-                hwid: d.hwid ?? null,
-              });
-            } else {
-              // Extra device row without IP
-              sessions.push({
-                ip: '—',
-                device: d.device ?? null,
-                hwid: d.hwid ?? null,
-              });
-            }
-          }
-        }
-      } catch {
-        // Soft fail — HWID endpoint optional
-      }
+    const hwidTargets = hwidClients.filter((c) => panelSupportsHwid(c.panel));
+    const devices: HwidDevice[] = [];
+    let hwidSupported = false;
+    for (const c of hwidTargets) {
+      const list = await this.fetchHwidDevices(c.panel, c.email);
+      if (list == null) continue;
+      hwidSupported = true;
+      devices.push(...list);
     }
 
-    return { email: normalized, sessions };
+    return {
+      email: normalized,
+      sessions,
+      hwid: { supported: hwidSupported, devices },
+    };
+  }
+
+  /**
+   * Registered HWID device count per client email (lower-cased keys), for the
+   * clients on screen. Emails on panels without the HWID API are left out.
+   */
+  async getHwidUsage(
+    emails: string[],
+    adminId?: string,
+  ): Promise<Record<string, number>> {
+    const wanted = Array.from(
+      new Set(
+        (Array.isArray(emails) ? emails : [])
+          .map((e) => String(e ?? '').trim())
+          .filter(Boolean),
+      ),
+    ).slice(0, 200);
+    if (!wanted.length) return {};
+
+    const clients = await this.prisma.client.findMany({
+      where: {
+        email: { in: wanted },
+        ...(adminId ? { adminId } : {}),
+        panel: { status: 'online' },
+      },
+      select: { email: true, panel: { select: HWID_PANEL_SELECT } },
+    });
+    const targets = clients.filter((c) => panelSupportsHwid(c.panel));
+
+    const out: Record<string, number> = {};
+    const CONCURRENCY = 6;
+    for (let i = 0; i < targets.length; i += CONCURRENCY) {
+      await Promise.all(
+        targets.slice(i, i + CONCURRENCY).map(async (c) => {
+          const list = await this.fetchHwidDevices(c.panel, c.email);
+          if (list == null) return;
+          const key = c.email.trim().toLowerCase();
+          out[key] = (out[key] ?? 0) + list.length;
+        }),
+      );
+    }
+    return out;
+  }
+
+  /** POST /panel/api/clients/hwids/{email}; null when the panel call fails. */
+  private async fetchHwidDevices(
+    panel: HwidPanel,
+    email: string,
+  ): Promise<HwidDevice[] | null> {
+    const key = `${panel.id}|${email.trim().toLowerCase()}`;
+    const hit = this.hwidDevicesCache.get(key);
+    if (hit && Date.now() - hit.at < 60_000) return hit.devices;
+    try {
+      const apiBaseUrl = resolvePanelApiBaseUrl(panel);
+      const res = await axios.post(
+        `${apiBaseUrl}/panel/api/clients/hwids/${encodeURIComponent(email.trim())}`,
+        {},
+        {
+          headers: {
+            Authorization: panel.apiToken ? `Bearer ${panel.apiToken}` : undefined,
+          },
+          timeout: 5000,
+        },
+      );
+      if (!res.data?.success) return null;
+      const devices = extractHwidRegistrations(res.data.obj ?? []);
+      if (this.hwidDevicesCache.size > 5000) this.hwidDevicesCache.clear();
+      this.hwidDevicesCache.set(key, { devices, at: Date.now() });
+      return devices;
+    } catch {
+      return null;
+    }
   }
 
   private async fetchAllOnlineIpDetails(): Promise<
