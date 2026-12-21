@@ -2285,6 +2285,8 @@ model StoreGiftRule {
   /// 0 = no limit
   maxPerCustomer  Int       @default(0)
   telegramMessage String?
+  /// false = no coupons on orders this gift covers
+  allowCoupons    Boolean   @default(true)
   grantedCount    Int       @default(0)
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @default(now())

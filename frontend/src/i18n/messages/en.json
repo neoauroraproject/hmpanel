@@ -1925,7 +1925,7 @@
   },
   "whatsNew": {
     "badge": "New version",
-    "title": "HMPanel was updated",
+    "title": "HM Panel just got better",
     "subtitle": "What's new in this version:",
     "p1Title": "Devices (HWID) shown separately",
     "p1": "On the clients page, a separate badge next to the connected IPs shows registered devices against \"allowed users\" (e.g. 2/3), turning amber when full. For 3x-ui 3.7+ panels.",
@@ -1933,9 +1933,16 @@
     "p2": "Clicking the badge shows connected IPs and registered devices (model, OS, last seen) in two separate sections.",
     "premium": "If you have Premium, its bundle was updated automatically after the update. To buy: license.hmray.pro",
     "start": "Get started",
-    "changelog": "Full changelog",
+    "changelog": "All changes since 3.0",
     "allSince": "All changes since 3.0",
-    "changesCount": "{count} changes"
+    "changesCount": "{count} changes",
+    "lead": "Here's what changed. Everything is already live on your panel.",
+    "tabLatest": "New in {version}",
+    "tabAll": "All versions ({count})",
+    "premiumHeading": "Premium",
+    "seeAll": "See all {count} changes in this version and earlier ones",
+    "current": "Current",
+    "statsLine": "{versions} releases since 3.0 · {changes} changes"
   },
   "portalSettings": {
     "announceTitle": "Message inside apps",

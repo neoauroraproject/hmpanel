@@ -11,6 +11,24 @@ export type ReleaseNote = {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "3.1.1",
+    date: "2026-12-21",
+    fa: [
+      "پنجره «چه چیزی جدید است» به سبک قبلی برگشت و مشکل اسکرول و بیرون‌زدگی آن رفع شد.",
+      "پرمیوم: دکمه زیر پیام همگانی — اسم دکمه و لینک یا یکی از بخش‌های ربات (خرید، کیف پول، پشتیبانی، دکمه‌های سفارشی و …).",
+      "پرمیوم: خرید در ربات کوتاه‌تر — مرحله جدای «کد تخفیف دارید؟» حذف شد (کد تخفیف حالا در صفحه پرداخت است) و اگر فقط یک نوع محصول یا یک دسته باشد، آن مرحله رد می‌شود.",
+      "پرمیوم: هدیه‌های فعال در مراحل خرید ربات، مینی‌اپ و سایت نشان داده می‌شوند و در متن سفارش (مشتری و مدیر) توضیح داده می‌شوند.",
+      "پرمیوم: گزینه جدید در هدیه — «کد تخفیف روی این سرویس‌ها فعال بماند»؛ اگر خاموش باشد تا وقتی هدیه فعال است نمی‌شود کد تخفیف زد.",
+    ],
+    en: [
+      "The What's New dialog is back to its original look, with the scrolling and overflow bugs fixed.",
+      "Premium: buttons under broadcast messages — a label plus a link or a bot section (buy, wallet, support, custom buttons…).",
+      "Premium: shorter bot checkout — no separate \"Do you have a coupon?\" step (coupons are on the payment screen), and single-choice steps (one product kind, one category) are skipped.",
+      "Premium: active gifts are shown while buying in the bot, mini app and website, and described in the order messages (customer and admin).",
+      "Premium: new gift option \"Discount codes still work on these plans\" — turn it off and coupons can't be used while the gift runs.",
+    ],
+  },
+  {
     version: "3.1.0",
     date: "2026-12-21",
     fa: [
@@ -182,4 +200,19 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       "Full uninstall from the server.",
     ],
   },
+];
+
+export type HighlightIcon = "bell" | "phone" | "users" | "shield" | "broom" | "wallet" | "zap" | "store" | "gift" | "activity";
+
+/** The headline changes of the newest release, as short cards (title + one line). */
+export const LATEST_HIGHLIGHTS: { icon: HighlightIcon; premium?: boolean; fa: [string, string]; en: [string, string] }[] = [
+  { icon: "bell", fa: ["اطلاع از آپدیت جدید", "با انتشار هر نسخه خبردار می‌شوید و با یک کلیک آپدیت می‌کنید."], en: ["Update alerts", "Get told about each new version and update in one click."] },
+  { icon: "phone", fa: ["کلاینت‌ها در موبایل", "دکمه‌های بزرگ، جستجوی سریع و افزودن حجم با یک لمس."], en: ["Clients on mobile", "Big buttons, quick search and one-tap traffic top-ups."] },
+  { icon: "users", fa: ["یک نشان برای اتصال‌ها", "تعداد IP و دستگاه‌های HWID در یک نشان؛ با لمس، جزئیات."], en: ["One presence badge", "IPs and HWID devices in one badge; tap for details."] },
+  { icon: "shield", fa: ["تایید بازگشت حجم", "بازگشت حجم کلاینت‌های حذف‌شده نماینده با تایید مدیر اصلی."], en: ["Refund approval", "Traffic refunds on reseller deletes wait for owner approval."] },
+  { icon: "broom", fa: ["پاکسازی خودکار", "حذف خودکار کلاینت‌های منقضی، با هشدار و تایید."], en: ["Automatic cleanup", "Expired clients removed automatically, behind a warning."] },
+  { icon: "wallet", fa: ["داشبورد نماینده", "هشدار کمبود حجم و ظرفیت و دکمه سریع شارژ حساب."], en: ["Reseller dashboard", "Low traffic/capacity alerts and a quick top-up button."] },
+  { icon: "store", premium: true, fa: ["فروشگاه و شارژ نماینده", "داشبورد جدید فروشگاه و صفحه شارژ ساده‌تر برای نماینده‌ها."], en: ["Store and reseller top-up", "A new store dashboard and a simpler reseller top-up page."] },
+  { icon: "gift", premium: true, fa: ["هدیه و تمدید خودکار", "هدیه به مشتری‌ها و پیشنهاد تمدید خودکار بعد از خرید."], en: ["Gifts and auto-renew", "Customer gifts and an auto-renew offer after purchase."] },
+  { icon: "activity", premium: true, fa: ["هشدار قطعی سرویس", "ربات به مشتری‌ها قطعی و وصل شدن سرویس را خبر می‌دهد."], en: ["Outage notices", "The bot tells customers about outages and recovery."] },
 ];
