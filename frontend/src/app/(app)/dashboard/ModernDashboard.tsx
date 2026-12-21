@@ -7,8 +7,9 @@ import {
   ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
 import {
-  Activity, ArchiveX, ArrowUpRight, CalendarDays, HardDrive, Server, UserCog, Users, Wifi,
+  Activity, AlertTriangle, ArchiveX, ArrowUpRight, CalendarDays, HardDrive, Server, UserCog, Users, Wifi,
 } from "lucide-react";
+import { resellerAlerts } from "./reseller-alerts";
 import { formatBytes } from "@/lib/format";
 import { Spinner } from "@/components/ui";
 import { useT } from "@/i18n";
@@ -105,17 +106,30 @@ function MixBar({ parts }: { parts: { label: string; value: number; tone: "ink" 
   );
 }
 
-function HeroStat({ icon: Icon, value, label, hint }: { icon: Icon; value: React.ReactNode; label: string; hint?: string }) {
+function HeroStat({
+  icon: Icon, value, label, hint, alert,
+}: { icon: Icon; value: React.ReactNode; label: string; hint?: string; alert?: string | null }) {
   return (
     <div className="min-w-0">
       <div className="flex items-end gap-2.5">
-        <span className="mb-1.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-zinc-900/[0.06] text-zinc-600 dark:bg-white/[0.08] dark:text-zinc-300">
+        <span
+          className={clsx(
+            "mb-1.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg",
+            alert ? "bg-rose-500/12 text-rose-600 dark:text-rose-400" : "bg-zinc-900/[0.06] text-zinc-600 dark:bg-white/[0.08] dark:text-zinc-300",
+          )}
+        >
           <Icon size={15} aria-hidden />
         </span>
-        <span className={clsx("hm-num text-3xl sm:text-4xl", INK_TEXT)} dir="ltr">{value}</span>
+        <span className={clsx("hm-num text-3xl sm:text-4xl", alert ? "text-rose-600 dark:text-rose-400" : INK_TEXT)} dir="ltr">{value}</span>
       </div>
       <div className={clsx("mt-2 text-xs font-medium", INK_TEXT)}>{label}</div>
-      {hint ? <div className={clsx("mt-0.5 text-[11px]", MUTED)}>{hint}</div> : null}
+      {alert ? (
+        <div className="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+          <AlertTriangle size={11} aria-hidden /> {alert}
+        </div>
+      ) : hint ? (
+        <div className={clsx("mt-0.5 text-[11px]", MUTED)}>{hint}</div>
+      ) : null}
     </div>
   );
 }
@@ -517,6 +531,7 @@ export function ModernResellerHero({
   const t = useT();
   const used = Number(a.usedTraffic || 0);
   const available = Math.max(0, Number(a.availableTraffic || 0));
+  const alerts = resellerAlerts(a, clientCount);
 
   return (
     <section className="flex flex-col gap-8 px-1 pb-2 pt-2 xl:flex-row xl:items-end xl:justify-between">
@@ -540,12 +555,14 @@ export function ModernResellerHero({
           value={a.unlimitedTraffic ? "∞" : <Figure value={formatBytes(available)} className="!text-[1em]" />}
           label={t("clients.availableTraffic")}
           hint={a.unlimitedTraffic ? t("dashboard.unlimitedTrafficNote") : t("clients.outOf", { total: formatBytes(a.allTimeTraffic) })}
+          alert={alerts.trafficLow ? t("dashboard.alerts.trafficLowShort", { gb: 200 }) : null}
         />
         <HeroStat
           icon={Users}
           value={`${clientCount}/${a.clientCapacity === 0 ? "∞" : a.clientCapacity}`}
           label={t("clients.clientCapacity")}
           hint={t("dashboard.totalAllowedClients")}
+          alert={alerts.capacityLow ? t("dashboard.alerts.capacityLowShort", { count: alerts.clientsLeft ?? 0 }) : null}
         />
         <HeroStat
           icon={CalendarDays}

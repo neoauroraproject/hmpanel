@@ -25,6 +25,7 @@ import { useUiStyle } from "@/store/uiStyle";
 import { ModernAdminsView } from "./ModernAdminsView";
 import { AdminBulkBar } from "./AdminBulkBar";
 import { QuickQuotaDialog } from "./QuickQuotaDialog";
+import { InfoTip } from "@/components/InfoTip";
 import { AdminPremiumAccess, postPremiumAssignment, useAssignableModules } from "./AdminPremiumAccess";
 
 interface AdminPanelQuotaRow {
@@ -640,8 +641,7 @@ function UnlimitedTrafficToggle({
         className="mt-0.5 w-4 h-4 rounded text-emerald-600 bg-zinc-100 border-zinc-300 dark:bg-zinc-700 dark:border-zinc-600 focus:ring-emerald-500"
       />
       <div className="flex flex-col">
-        <span className="text-sm font-medium text-zinc-800 dark:text-zinc-200">{t("admins.unlimitedTraffic")}</span>
-        <span className="text-xs text-zinc-500">{t(hintKey)}</span>
+        <span className="text-sm font-medium text-zinc-800 dark:text-zinc-200 inline-flex items-center gap-1">{t("admins.unlimitedTraffic")}<InfoTip text={t(hintKey)} /></span>
       </div>
     </label>
   );
@@ -864,15 +864,23 @@ function QuotaModeToggle({
     } ${disabled ? "opacity-50 pointer-events-none" : ""}`;
   return (
     <div>
-      <div className="mb-2 text-sm font-medium text-zinc-800 dark:text-zinc-100">{t("admins.quotaMode")}</div>
+      <div className="mb-2 flex items-center gap-1 text-sm font-medium text-zinc-800 dark:text-zinc-100">
+        {t("admins.quotaMode")}
+        <InfoTip
+          text={
+            <span className="block space-y-1.5">
+              <span className="block"><b>{t("admins.quotaModePerPanel")}:</b> {t("admins.quotaModePerPanelHint")}</span>
+              <span className="block"><b>{t("admins.quotaModeGlobal")}:</b> {t("admins.quotaModeGlobalHint")}</span>
+            </span>
+          }
+        />
+      </div>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <button type="button" disabled={disabled} onClick={() => onChange("PER_PANEL")} className={optionClass(value === "PER_PANEL")}>
           <div className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">{t("admins.quotaModePerPanel")}</div>
-          <p className="mt-1 text-xs leading-relaxed text-zinc-500">{t("admins.quotaModePerPanelHint")}</p>
         </button>
         <button type="button" disabled={disabled} onClick={() => onChange("GLOBAL")} className={optionClass(value === "GLOBAL")}>
           <div className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">{t("admins.quotaModeGlobal")}</div>
-          <p className="mt-1 text-xs leading-relaxed text-zinc-500">{t("admins.quotaModeGlobalHint")}</p>
         </button>
       </div>
     </div>
@@ -1905,8 +1913,7 @@ function AddAdminModal({ callerIsOwner, onClose, onSaved }: { callerIsOwner: boo
                           className="mt-0.5 h-4 w-4 rounded text-blue-600"
                         />
                         <div className="flex flex-col">
-                          <span className="text-sm font-medium text-zinc-800 dark:text-zinc-200">{t("admins.makeSuperAdmin")}</span>
-                          <span className="text-xs text-zinc-500">{t("admins.makeSuperAdminHint")}</span>
+                          <span className="text-sm font-medium text-zinc-800 dark:text-zinc-200 inline-flex items-center gap-1">{t("admins.makeSuperAdmin")}<InfoTip text={t("admins.makeSuperAdminHint")} /></span>
                         </div>
                       </label>
                     )}
@@ -2082,15 +2089,13 @@ function AddAdminModal({ callerIsOwner, onClose, onSaved }: { callerIsOwner: boo
                         <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-zinc-200 p-3 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-800/50">
                           <input type="checkbox" checked={form.refundOnDelete} onChange={(e) => setForm({ ...form, refundOnDelete: e.target.checked })} className="h-4 w-4 rounded text-blue-600" />
                           <div className="flex flex-col">
-                            <span className="text-sm font-medium text-zinc-800 dark:text-zinc-200">{t("admins.refundOnDelete")}</span>
-                            <span className="text-xs text-zinc-500">{t("admins.refundOnDeleteHint")}</span>
+                            <span className="text-sm font-medium text-zinc-800 dark:text-zinc-200 inline-flex items-center gap-1">{t("admins.refundOnDelete")}<InfoTip text={t("admins.refundOnDeleteHint")} /></span>
                           </div>
                         </label>
                         <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-zinc-200 p-3 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-800/50">
                           <input type="checkbox" checked={form.refundOnEdit} onChange={(e) => setForm({ ...form, refundOnEdit: e.target.checked })} className="h-4 w-4 rounded text-blue-600" />
                           <div className="flex flex-col">
-                            <span className="text-sm font-medium text-zinc-800 dark:text-zinc-200">{t("admins.refundOnEdit")}</span>
-                            <span className="text-xs text-zinc-500">{t("admins.refundOnEditHint")}</span>
+                            <span className="text-sm font-medium text-zinc-800 dark:text-zinc-200 inline-flex items-center gap-1">{t("admins.refundOnEdit")}<InfoTip text={t("admins.refundOnEditHint")} /></span>
                           </div>
                         </label>
                       </div>
@@ -2400,8 +2405,7 @@ function EditAdminModal({ adminId, callerIsOwner, onClose, onSaved }: { adminId:
                                 className="mt-0.5 w-4 h-4 rounded text-blue-600 bg-zinc-100 border-zinc-300 dark:bg-zinc-700 dark:border-zinc-600 focus:ring-blue-500"
                               />
                               <div className="flex flex-col">
-                                <span className="text-sm font-medium text-zinc-800 dark:text-zinc-200">{t("admins.makeSuperAdmin")}</span>
-                                <span className="text-xs text-zinc-500">{t("admins.makeSuperAdminHint")}</span>
+                                <span className="text-sm font-medium text-zinc-800 dark:text-zinc-200 inline-flex items-center gap-1">{t("admins.makeSuperAdmin")}<InfoTip text={t("admins.makeSuperAdminHint")} /></span>
                               </div>
                             </label>
                           )}
@@ -2467,8 +2471,9 @@ function EditAdminModal({ adminId, callerIsOwner, onClose, onSaved }: { adminId:
                           ) : null}
                           <div>
                             <div className="mb-1 flex min-w-0 flex-col gap-0.5">
-                              <label className="text-sm font-medium leading-snug text-zinc-500 dark:text-zinc-400">
+                              <label className="inline-flex items-center gap-1 text-sm font-medium leading-snug text-zinc-500 dark:text-zinc-400">
                                 {t("admins.addExpiryDays")}
+                                <InfoTip text={t("admins.adjustAccountExpiryHint")} />
                               </label>
                               <span className="text-xs font-medium text-zinc-500">
                                 {t("admins.stockAvailable", { value: expiryDaysLabel })}
@@ -2484,7 +2489,6 @@ function EditAdminModal({ adminId, callerIsOwner, onClose, onSaved }: { adminId:
                               onChange={(e) => setForm({ ...form, expiryDays: e.target.value })}
                               className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3 py-2.5 text-sm text-zinc-800 dark:text-zinc-100 outline-none focus:border-blue-500 transition-colors placeholder:text-zinc-600"
                             />
-                            <p className="text-xs text-zinc-500 mt-1.5">{t("admins.adjustAccountExpiryHint")}</p>
                           </div>
                           
                           {admin && !(accountUnlimitedTraffic(form) && !perPanelQuotas) && (
@@ -2544,15 +2548,13 @@ function EditAdminModal({ adminId, callerIsOwner, onClose, onSaved }: { adminId:
                               <label className={`flex items-center gap-3 p-2 rounded-lg border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800/50 cursor-pointer ${accountUnlimitedTraffic(form) || limitsLocked ? 'opacity-50 pointer-events-none' : ''}`}>
                                 <input type="checkbox" checked={form.refundOnDelete} disabled={accountUnlimitedTraffic(form) || limitsLocked} onChange={(e) => setForm({ ...form, refundOnDelete: e.target.checked })} className="w-4 h-4 rounded text-blue-600 bg-zinc-100 border-zinc-300 dark:bg-zinc-700 dark:border-zinc-600 focus:ring-blue-500" />
                                 <div className="flex flex-col">
-                                  <span className="text-sm font-medium text-zinc-800 dark:text-zinc-200">{t("admins.refundOnDelete")}</span>
-                                  <span className="text-xs text-zinc-500">{t("admins.refundOnDeleteHint")}</span>
+                                  <span className="text-sm font-medium text-zinc-800 dark:text-zinc-200 inline-flex items-center gap-1">{t("admins.refundOnDelete")}<InfoTip text={t("admins.refundOnDeleteHint")} /></span>
                                 </div>
                               </label>
                               <label className={`flex items-center gap-3 p-2 rounded-lg border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800/50 cursor-pointer ${accountUnlimitedTraffic(form) || limitsLocked ? 'opacity-50 pointer-events-none' : ''}`}>
                                 <input type="checkbox" checked={form.refundOnEdit} disabled={accountUnlimitedTraffic(form) || limitsLocked} onChange={(e) => setForm({ ...form, refundOnEdit: e.target.checked })} className="w-4 h-4 rounded text-blue-600 bg-zinc-100 border-zinc-300 dark:bg-zinc-700 dark:border-zinc-600 focus:ring-blue-500" />
                                 <div className="flex flex-col">
-                                  <span className="text-sm font-medium text-zinc-800 dark:text-zinc-200">{t("admins.refundOnEdit")}</span>
-                                  <span className="text-xs text-zinc-500">{t("admins.refundOnEditHint")}</span>
+                                  <span className="text-sm font-medium text-zinc-800 dark:text-zinc-200 inline-flex items-center gap-1">{t("admins.refundOnEdit")}<InfoTip text={t("admins.refundOnEditHint")} /></span>
                                 </div>
                               </label>
                             </div>
@@ -2680,8 +2682,8 @@ function EditAdminModal({ adminId, callerIsOwner, onClose, onSaved }: { adminId:
                                 <span className="text-sm font-medium text-zinc-800 dark:text-zinc-200 inline-flex items-center gap-1.5">
                                   {t("admins.enableStore")}
                                   <PremiumGem size={12} className="text-emerald-500" />
+                                  <InfoTip text={t("admins.enableStoreHint")} />
                                 </span>
-                                <span className="text-xs text-zinc-500">{t("admins.enableStoreHint")}</span>
                               </div>
                             </label>
                           )}
@@ -2693,7 +2695,7 @@ function EditAdminModal({ adminId, callerIsOwner, onClose, onSaved }: { adminId:
               </div>
 
               {!form.superAdmin && admin.role !== "SUPER_ADMIN" ? (
-                <div className="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+                <div className="min-w-0 overflow-hidden rounded-lg border border-zinc-200 p-3 sm:p-4 dark:border-zinc-800">
                   <AdminPremiumAccess mode="live" adminId={admin.id} />
                 </div>
               ) : null}

@@ -18,6 +18,7 @@ import { UiStyleScope } from "@/components/UiStyleScope";
 import { ModernTopNav } from "@/components/ModernTopNav";
 import { useUiStyle } from "@/store/uiStyle";
 import { WhatsNewModal } from "@/components/WhatsNewModal";
+import { UpdateAvailableModal } from "@/components/UpdateAvailableModal";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -91,6 +92,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <PwaBottomNav />
       <InstallPrompt />
       <WhatsNewModal />
+      <UpdateAvailableModal />
       <Toaster />
     </div>
   );

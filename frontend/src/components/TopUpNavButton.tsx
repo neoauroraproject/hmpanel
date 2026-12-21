@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Wallet } from "lucide-react";
+import { Plus, Wallet } from "lucide-react";
 import { clsx } from "clsx";
 import { useT } from "@/i18n";
 
@@ -19,25 +19,50 @@ export function TopUpNavButton({
   pending = 0,
   onNavigate,
 }: {
-  variant: "block" | "pill";
+  variant: "block" | "pill" | "icon";
   pending?: number;
   onNavigate?: () => void;
 }) {
   const t = useT();
   const pathname = usePathname();
   const onPage = pathname === "/premium/admin-recharge";
+  const go = (e: React.MouseEvent) => {
+    if (onPage) {
+      // Same page: Next keeps it mounted, so ask it to start the flow instead.
+      e.preventDefault();
+      window.dispatchEvent(new Event(TOPUP_EVENT));
+    }
+    onNavigate?.();
+  };
+
+  if (variant === "icon") {
+    // Phone header (v3.1): a blue wallet with a small plus, right next to the menu button.
+    return (
+      <Link
+        href={TOPUP_HREF}
+        onClick={go}
+        aria-label={t("nav.topUp")}
+        title={t("nav.topUp")}
+        aria-current={onPage ? "page" : undefined}
+        className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-600/25 outline-none transition active:scale-95 focus-visible:ring-2 focus-visible:ring-blue-400/60"
+      >
+        <Wallet size={18} aria-hidden />
+        <span className="absolute -bottom-0.5 -end-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-white text-blue-600 ring-2 ring-blue-600 dark:bg-zinc-950" aria-hidden>
+          <Plus size={10} strokeWidth={3} />
+        </span>
+        {pending > 0 ? (
+          <span className="absolute -top-1 -start-1 min-w-[1.1rem] rounded-full bg-amber-400 px-1 text-center text-[10px] font-bold leading-[1.1rem] text-amber-950">
+            {pending > 99 ? "99+" : pending}
+          </span>
+        ) : null}
+      </Link>
+    );
+  }
 
   return (
     <Link
       href={TOPUP_HREF}
-      onClick={(e) => {
-        if (onPage) {
-          // Same page: Next keeps it mounted, so ask it to start the flow instead.
-          e.preventDefault();
-          window.dispatchEvent(new Event(TOPUP_EVENT));
-        }
-        onNavigate?.();
-      }}
+      onClick={go}
       aria-current={onPage ? "page" : undefined}
       className={clsx(
         "group relative flex shrink-0 items-center gap-2.5 font-semibold text-white outline-none transition",

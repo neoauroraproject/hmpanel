@@ -35,7 +35,7 @@ import {
   ModernClientsRail,
   ModernClientsTop,
   OwnerChip,
-  HwidBadge,
+  PresenceBadge,
   clientStatus,
 } from "./ModernClientsParts";
 
@@ -447,6 +447,7 @@ export default function ClientsPage() {
       } else {
         toast(t("clients.bulkActionCompleted", { action: bulkActionLabel(t, vars.action), count: d.affected }), "success");
       }
+      if (d.refundPending > 0) toast(t("clients.refundPendingBulkToast", { count: d.refundPending }), "info");
       setSelectedClients({});
       setBulkValueModal(null);
       setBulkInputValue("");
@@ -462,6 +463,24 @@ export default function ClientsPage() {
       toast(err.response?.data?.message || t("clients.bulkActionFailed"), "error");
     },
   });
+
+  // Single delete: the server says when the traffic refund waits for the main admin (v3.1).
+  const deleteOneMutation = useMutation({
+    mutationFn: async (c: { id: string }) => (await api.delete<any>(`/clients/${c.id}`)).data,
+    onSuccess: (d) => {
+      if (d?.refundPending) toast(t("clients.refundPendingToast"), "info");
+      else toast(t("clients.deletedToast"), "success");
+      setExpandedId(null);
+      qc.invalidateQueries({ queryKey: ["clients"] });
+      qc.invalidateQueries({ queryKey: ["reseller-overview"] });
+      qc.invalidateQueries({ queryKey: ["overview"] });
+    },
+    onError: (err: any) => toast(err.response?.data?.message || t("common.actionFailed"), "error"),
+  });
+  const requestDelete = (c: { id: string; email: string }) => {
+    if (!confirm(t("clients.deleteClientConfirm", { email: c.email }))) return;
+    deleteOneMutation.mutate(c);
+  };
 
   // Optimized bulk enable/disable — uses 3.4.2 bulk endpoints when available
   const bulkToggleMutation = useMutation({
@@ -773,6 +792,35 @@ export default function ClientsPage() {
     </>
   );
 
+  // Phone header: icon-only bulk create + a short "add" button, side by side.
+  const modernCompactActions = isExternalProvider ? (
+    <PluginSlot name="clients.actions" />
+  ) : (
+    <>
+      {!isNativeTypeTab && (
+        <button
+          type="button"
+          onClick={() => setBulkCreateOpen(true)}
+          disabled={trafficExhausted}
+          aria-label={t("clients.bulkCreate")}
+          title={t("clients.bulkCreate")}
+          className="flex size-10 items-center justify-center rounded-full border border-[var(--hm-line)] bg-[var(--hm-surface)] text-zinc-600 disabled:opacity-50 dark:text-zinc-300"
+        >
+          <Users size={17} />
+        </button>
+      )}
+      <button
+        type="button"
+        onClick={() => setAddOpen(true)}
+        disabled={trafficExhausted}
+        title={trafficExhausted ? t("clients.insufficientBalance") : t("clients.addClient")}
+        className="flex h-10 items-center gap-1 rounded-full bg-[var(--hm-accent)] px-3.5 text-[13px] font-semibold text-white disabled:opacity-50"
+      >
+        <Plus size={16} /> {t("clients.addShort")}
+      </button>
+    </>
+  );
+
   const modernSelects = (
     <>
       {isSuperAdmin && (
@@ -1033,7 +1081,8 @@ export default function ClientsPage() {
                               />
                             </div>
                             <div className="shrink-0 md:hidden">
-                              <ClientStatus status={clientStatus(c, isOnline)} ipCount={ipCount} onSessions={openOnlineSessions} />
+                              {/* Online + IPs + devices live in the presence chip; the pill shows only the state. */}
+                              <ClientStatus status={clientStatus(c, false)} ipCount={0} onSessions={openOnlineSessions} />
                             </div>
                           </div>
                         ) : (
@@ -1049,27 +1098,7 @@ export default function ClientsPage() {
                               )}
                             </div>
                             <div className="font-semibold text-zinc-800 dark:text-zinc-100">{c.email}</div>
-                            {isOnline && (
-                              <div className="flex items-center gap-1">
-                                <span className="relative flex h-2.5 w-2.5" title={t("common.online")}>
-                                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)]"></span>
-                                </span>
-                                {ipCount > 0 && (
-                                  <button
-                                    type="button"
-                                    onClick={openOnlineSessions}
-                                    className="text-[10px] font-bold text-emerald-500 bg-emerald-500/10 hover:bg-emerald-500/20 px-1.5 py-0.5 rounded-md transition-colors"
-                                    title={t("clients.ipsConnected", { count: ipCount })}
-                                  >
-                                    {t("clients.ipShort", { count: ipCount })}
-                                  </button>
-                                )}
-                              </div>
-                            )}
-                            {hwid && (
-                              <HwidBadge count={hwid.count} limit={hwid.limit} onClick={openOnlineSessions} />
-                            )}
+                            <PresenceBadge online={isOnline} ipCount={ipCount} hwid={hwid} onClick={openOnlineSessions} />
                           </div>
                           
                           {/* Mobile status indicator - always visible */}
@@ -1210,9 +1239,7 @@ export default function ClientsPage() {
                               tone="danger"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                if (confirm(t("clients.deleteClientConfirm", { email: c.email }))) {
-                                  bulkMutation.mutate({ ids: [c.id], action: 'delete' });
-                                }
+                                requestDelete(c);
                               }}
                             >
                               <Trash2 size={16} />
@@ -1260,9 +1287,7 @@ export default function ClientsPage() {
                             whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}
                             onClick={(e) => {
                               e.stopPropagation();
-                              if (confirm(t("clients.deleteClientConfirm", { email: c.email }))) {
-                                bulkMutation.mutate({ ids: [c.id], action: 'delete' });
-                              }
+                              requestDelete(c);
                             }}
                             className="p-2 text-red-400 hover:bg-red-400/10 rounded-lg transition-colors"
                             title={t("clients.deleteClient")}
@@ -1282,52 +1307,59 @@ export default function ClientsPage() {
                             className="block md:hidden px-4 border-t border-zinc-200 dark:border-zinc-800 mt-2"
                             onClick={(e) => e.stopPropagation()}
                           >
-                            <div className="flex flex-wrap items-center justify-center gap-2 w-full">
-                              <motion.button
-                                whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  toggle.mutate(c);
-                                }}
-                                className={`flex flex-1 justify-center items-center gap-2 px-3 py-2 rounded-lg transition-colors border ${c.enable ? "text-emerald-500 border-emerald-500/20 bg-emerald-500/10" : "text-zinc-500 border-zinc-200 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800"}`}
-                              >
-                                <Power size={16} /> <span className="text-sm font-medium">{c.enable ? t("clients.disable") : t("clients.enable")}</span>
-                              </motion.button>
-                              
-                              <motion.button
-                                whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setConnectionDetailsClient(c);
-                                }}
-                                className="flex flex-1 justify-center items-center gap-2 px-3 py-2 text-blue-500 border border-blue-500/20 bg-blue-500/10 rounded-lg transition-colors"
-                              >
-                                <QrCode size={16} /> <span className="text-sm font-medium">{t("clients.qrLink")}</span>
-                              </motion.button>
-                              
-                              <motion.button
-                                whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setEditing(c);
-                                }}
-                                className="flex flex-1 justify-center items-center gap-2 px-3 py-2 text-zinc-600 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 rounded-lg transition-colors"
-                              >
-                                <Edit2 size={16} /> <span className="text-sm font-medium">{t("common.edit")}</span>
-                              </motion.button>
-
-                              <motion.button
-                                whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  if (confirm(t("clients.deleteClientConfirm", { email: c.email }))) {
-                                    bulkMutation.mutate({ ids: [c.id], action: 'delete' });
-                                  }
-                                }}
-                                className="flex flex-1 justify-center items-center gap-2 px-3 py-2 text-red-500 border border-red-500/20 bg-red-500/10 rounded-lg transition-colors"
-                              >
-                                <Trash2 size={16} /> <span className="text-sm font-medium">{t("common.delete")}</span>
-                              </motion.button>
+                            <div className="space-y-2.5">
+                              {/* Primary: edit + QR/link — big and clear */}
+                              <div className="grid grid-cols-2 gap-2">
+                                <motion.button
+                                  whileTap={{ scale: 0.97 }}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setEditing(c);
+                                  }}
+                                  className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-blue-600 px-3 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition-colors active:bg-blue-700"
+                                >
+                                  <Edit2 size={17} /> {t("common.edit")}
+                                </motion.button>
+                                <motion.button
+                                  whileTap={{ scale: 0.97 }}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setConnectionDetailsClient(c);
+                                  }}
+                                  className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-blue-500/25 bg-blue-500/10 px-3 text-sm font-semibold text-blue-600 transition-colors dark:text-blue-300"
+                                >
+                                  <QrCode size={17} /> {t("clients.qrLink")}
+                                </motion.button>
+                              </div>
+                              {/* Secondary: on/off at the start, delete small at the far end — never side by side */}
+                              <div className="flex items-center justify-between gap-3">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    toggle.mutate(c);
+                                  }}
+                                  className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors ${
+                                    c.enable
+                                      ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                                      : "bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400"
+                                  }`}
+                                >
+                                  <Power size={13} /> {c.enable ? t("clients.disable") : t("clients.enable")}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    requestDelete(c);
+                                  }}
+                                  aria-label={t("clients.deleteClient")}
+                                  title={t("clients.deleteClient")}
+                                  className="inline-flex size-9 items-center justify-center rounded-full text-zinc-400 transition-colors hover:bg-red-500/10 hover:text-red-500"
+                                >
+                                  <Trash2 size={15} />
+                                </button>
+                              </div>
                             </div>
                           </motion.td>
                         )}
@@ -1446,6 +1478,7 @@ export default function ClientsPage() {
             setPage(1);
           }}
           selects={modernSelects}
+          compactActions={modernCompactActions}
           canReset={!!(search || adminId || inboundId || status || expiry || trafficRange || group)}
           onReset={resetFilters}
         />
@@ -2839,7 +2872,8 @@ export function EditClientModal({
   const expTime = Number(client.expiryTime);
   const isFirstUse = expTime < 0;
   
-  const [trafficMode, setTrafficMode] = useState<"set" | "add" | "remove">("set");
+  const [trafficMode, setTrafficMode] = useState<"set" | "add" | "remove">("add");
+  const [showMore, setShowMore] = useState(false);
   const [trafficInput, setTrafficInput] = useState("");
   const [expiryMode, setExpiryMode] = useState<"add" | "remove">("add");
   
@@ -3044,24 +3078,6 @@ export function EditClientModal({
                 <p className="mt-1 text-[11px] text-red-400 font-medium">{t("clients.invalidUsername")}</p>
               )}
             </div>
-            <div>
-              <label className="mb-1 block text-xs text-zinc-500">{t("clients.note")}</label>
-              <textarea
-                rows={2}
-                maxLength={500}
-                dir="auto"
-                placeholder={t("clients.notePlaceholder")}
-                value={form.remark}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    remark: e.target.value,
-                    providerExtras: { ...form.providerExtras, note: e.target.value },
-                  })
-                }
-                className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm text-zinc-800 dark:text-zinc-100 outline-none focus:border-blue-500 transition-colors"
-              />
-            </div>
           </div>
 
           {/* Traffic Section */}
@@ -3082,28 +3098,54 @@ export function EditClientModal({
               </button>
             </div>
             
-            <div className="grid grid-cols-3 gap-4 text-sm mb-4">
-              <div className="flex flex-col p-2 rounded-lg bg-blue-500/10 border border-blue-500/20">
-                <span className="text-blue-400/80 text-xs uppercase tracking-wider font-semibold mb-1">{t("clients.allocated")}</span>
-                <span className="font-medium text-blue-400">{totalTraffic > 0 ? formatBytes(totalTraffic) : t("common.unlimited")}</span>
-              </div>
-              <div className="flex flex-col p-2 rounded-lg bg-orange-500/10 border border-orange-500/20">
-                <span className="text-orange-400/80 text-xs uppercase tracking-wider font-semibold mb-1">{t("clients.used")}</span>
-                <span className="font-medium text-orange-400">{formatBytes(usedTraffic)}</span>
-              </div>
-              <div className="flex flex-col p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20">
-                <span className="text-emerald-400/80 text-xs uppercase tracking-wider font-semibold mb-1">{t("clients.remaining")}</span>
-                <span className="font-medium text-emerald-400">{totalTraffic > 0 ? formatBytes(remainingTraffic) : t("common.unlimited")}</span>
-              </div>
+            <div className="mb-4">
+              {totalTraffic > 0 ? (
+                <>
+                  <div className="flex items-baseline justify-between gap-2 text-sm">
+                    <span className="text-zinc-500">{t("clients.remainingOf")}</span>
+                    <span className="font-semibold text-zinc-800 dark:text-zinc-100" dir="ltr">
+                      <span className={remainingTraffic <= 0 ? "text-red-500" : "text-emerald-600 dark:text-emerald-400"}>{formatBytes(remainingTraffic)}</span>
+                      <span className="mx-1 font-normal text-zinc-400">/</span>
+                      {formatBytes(totalTraffic)}
+                    </span>
+                  </div>
+                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+                    <div
+                      className={`h-full rounded-full ${usedTraffic >= totalTraffic ? "bg-red-500" : usedTraffic / totalTraffic > 0.8 ? "bg-amber-500" : "bg-blue-500"}`}
+                      style={{ width: `${Math.min(100, (usedTraffic / totalTraffic) * 100)}%` }}
+                    />
+                  </div>
+                  <p className="mt-1 text-[11px] text-zinc-500" dir="auto">{t("clients.usedAmount", { amount: formatBytes(usedTraffic) })}</p>
+                </>
+              ) : (
+                <div className="flex items-baseline justify-between gap-2 text-sm">
+                  <span className="text-zinc-500">{t("clients.allocated")}</span>
+                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                    {t("common.unlimited")} <span className="font-normal text-zinc-400">· {t("clients.usedAmount", { amount: formatBytes(usedTraffic) })}</span>
+                  </span>
+                </div>
+              )}
             </div>
 
             <div className="space-y-3 pt-3 border-t border-zinc-200 dark:border-zinc-800/50">
               <div className="flex gap-2 p-1 bg-white dark:bg-zinc-900 rounded-lg border border-zinc-200 dark:border-zinc-800">
-                <button type="button" onClick={() => { setTrafficMode("set"); setTrafficInput(""); }} className={`flex-1 text-xs py-1.5 rounded-md transition-colors ${trafficMode === "set" ? "bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-100" : "text-zinc-500 hover:text-zinc-600 dark:hover:text-zinc-300"}`}>{t("clients.setTotal")}</button>
                 <button type="button" onClick={() => { setTrafficMode("add"); setTrafficInput(""); }} className={`flex-1 text-xs py-1.5 rounded-md transition-colors ${trafficMode === "add" ? "bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-100" : "text-zinc-500 hover:text-zinc-600 dark:hover:text-zinc-300"}`}>{t("clients.addPlus")}</button>
                 <button type="button" onClick={() => { setTrafficMode("remove"); setTrafficInput(""); }} className={`flex-1 text-xs py-1.5 rounded-md transition-colors ${trafficMode === "remove" ? "bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-100" : "text-zinc-500 hover:text-zinc-600 dark:hover:text-zinc-300"}`}>{t("clients.removeMinus")}</button>
+                <button type="button" onClick={() => { setTrafficMode("set"); setTrafficInput(""); }} className={`flex-1 text-xs py-1.5 rounded-md transition-colors ${trafficMode === "set" ? "bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-100" : "text-zinc-500 hover:text-zinc-600 dark:hover:text-zinc-300"}`}>{t("clients.setTotal")}</button>
               </div>
               
+              <div className="flex gap-2">
+                {[10, 30, 50, 100].map((gb) => (
+                  <button
+                    key={gb}
+                    type="button"
+                    onClick={() => setTrafficInput(String(gb))}
+                    className={`flex-1 rounded-md py-1.5 text-xs transition-colors ${trafficInput === String(gb) ? "bg-blue-600 text-white" : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"}`}
+                  >
+                    {trafficMode === "add" ? "+" : trafficMode === "remove" ? "-" : ""}{gb} GB
+                  </button>
+                ))}
+              </div>
               <div>
                 <input
                   type="number"
@@ -3200,7 +3242,7 @@ export function EditClientModal({
                     key={days}
                     type="button"
                     onClick={() => setForm({ ...form, expiryDays: days.toString() })}
-                    className="flex-1 py-1.5 rounded-md bg-zinc-100 dark:bg-zinc-800 text-xs text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-600 hover:text-white transition-colors"
+                    className="flex-1 py-1.5 rounded-md bg-zinc-100 dark:bg-zinc-800 text-xs text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors"
                   >
                     {expiryMode === "add" ? "+" : "-"}{days}
                   </button>
@@ -3254,6 +3296,41 @@ export function EditClientModal({
 
 
 
+          {/* v3.1: rarely used fields live under "More options" */}
+          <div className="rounded-xl border border-zinc-200 dark:border-zinc-800">
+            <button
+              type="button"
+              onClick={() => setShowMore((v) => !v)}
+              aria-expanded={showMore}
+              className="flex w-full items-center justify-between p-4 text-sm font-medium text-zinc-700 dark:text-zinc-200"
+            >
+              <span className="flex flex-col items-start gap-0.5 text-start">
+                {t("clients.moreOptions")}
+                <span className="text-[11px] font-normal text-zinc-500">{t("clients.moreOptionsHint")}</span>
+              </span>
+              {showMore ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+            </button>
+            {showMore && (
+              <div className="space-y-4 border-t border-zinc-200 p-4 dark:border-zinc-800">
+                <div>
+                  <label className="mb-1 block text-xs text-zinc-500">{t("clients.note")}</label>
+                  <textarea
+                    rows={2}
+                    maxLength={500}
+                    dir="auto"
+                    placeholder={t("clients.notePlaceholder")}
+                    value={form.remark}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        remark: e.target.value,
+                        providerExtras: { ...form.providerExtras, note: e.target.value },
+                      })
+                    }
+                    className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm text-zinc-800 dark:text-zinc-100 outline-none focus:border-blue-500 transition-colors"
+                  />
+                </div>
+
           {/* Inbounds Selection */}
           <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/50 overflow-hidden transition-all">
             <button
@@ -3299,6 +3376,12 @@ export function EditClientModal({
                 setForm((f) => ({ ...f, providerExtras: extras })),
             }}
           />
+              </div>
+            )}
+          </div>
+          {!showMore && form.inboundIds.length === 0 && (
+            <p className="-mt-3 text-xs text-red-500">{t(isPasarguard ? "clients.selectGroupError" : "clients.selectInboundError")}</p>
+          )}
 
           <div className="flex justify-end gap-2 border-t border-zinc-200 dark:border-zinc-800 pt-4">
             <button

@@ -1,3 +1,5 @@
+import { refundApprovalReason } from './refund-approval.util';
+import { RefundRequestsService } from './refund-requests.service';
 import {
   Injectable,
   NotFoundException,
@@ -77,6 +79,11 @@ export function deletedClientSnapshot(
     createdAt?: Date | string | null;
     panel?: { name?: string | null } | null;
     inbounds?: unknown[] | null;
+    uuid?: string | null;
+    subId?: string | null;
+    flow?: string | null;
+    ownerTag?: string | null;
+    email?: string | null;
   },
   live?: { up: bigint; down: bigint } | null,
 ) {
@@ -95,6 +102,20 @@ export function deletedClientSnapshot(
       panelName: c.panel?.name ?? null,
       inbounds: Array.isArray(c.inbounds) ? c.inbounds.length : null,
       createdAt: c.createdAt ? new Date(c.createdAt).toISOString() : null,
+      // v3.1: enough to re-create the same client (same links) if it was deleted by mistake.
+      uuid: c.uuid ?? null,
+      subId: c.subId ?? null,
+      flow: c.flow || null,
+      ownerTag: c.ownerTag ?? null,
+      inboundIds: Array.isArray(c.inbounds)
+        ? (c.inbounds as Array<{ id?: string }>).map((i) => i?.id)
+            .filter((x): x is string => !!x)
+        : null,
+      inboundNames: Array.isArray(c.inbounds)
+        ? (c.inbounds as Array<{ remark?: string | null; tag?: string | null }>)
+            .map((i) => i?.remark || i?.tag)
+            .filter((x): x is string => !!x)
+        : null,
     },
   };
 }
@@ -185,6 +206,7 @@ export class ClientsService {
     private domainEvents: DomainEventBusService,
     private provisioningEngine: ProvisioningEngine,
     @Optional() private jobs?: JobCenterService,
+    @Optional() private refundRequests?: RefundRequestsService,
   ) {}
 
   /**
@@ -511,10 +533,13 @@ export class ClientsService {
     },
     skipRefund: boolean,
     liveUsage?: ClientUsage | null,
+    /** Who deletes: a reseller's refund for a near-expiry client may need approval. */
+    caller?: { id: string; role: string },
   ): Promise<{
     refundGranted: boolean;
     refundedAmount: bigint;
     refundSkippedReason?: string;
+    refundPending?: boolean;
   }> {
     let refundGranted = false;
     let refundedAmount = 0n;
@@ -678,6 +703,40 @@ export class ClientsService {
         refundedAmount,
         refundSkippedReason: 'refund already issued',
       };
+    }
+
+    // v3.1: a reseller pulling traffic back from an (almost) finished client waits for approval.
+    if (caller && caller.role !== 'SUPER_ADMIN' && this.refundRequests) {
+      const approval = await this.refundRequests.getSettings(tx);
+      const reason = refundApprovalReason(
+        { total: existing.total, used, expiryTime: existing.expiryTime },
+        approval,
+        Date.now(),
+      );
+      if (reason) {
+        await this.refundRequests.createPending(tx, {
+          adminId: admin.id,
+          panelId: existing.panelId || null,
+          clientId: existing.id,
+          clientUuid: existing.uuid,
+          clientEmail: existing.email,
+          amount: refundAmount,
+          reason,
+          snapshot: {
+            total: existing.total.toString(),
+            used: used.toString(),
+            expiryTime: existing.expiryTime.toString(),
+            enable: existing.enable,
+          },
+          requestedBy: caller.id,
+        });
+        return {
+          refundGranted,
+          refundedAmount,
+          refundSkippedReason: `pending approval (${reason})`,
+          refundPending: true,
+        };
+      }
     }
 
     await this.adminQuota.credit(
@@ -2985,6 +3044,7 @@ export class ClientsService {
               },
               skipRefund,
               liveUsage,
+              { id: adminId, role },
             );
 
             await tx.client.delete({ where: { id } });
@@ -3000,10 +3060,11 @@ export class ClientsService {
                   clientEmail: existing.email,
                   adminUsername: existing.admin?.username,
                   ...deletedClientSnapshot(existing as any, liveUsage),
+                  ...(refundResult.refundPending ? { refundPending: true } : {}),
                 },
               },
             });
-            return { deleted: true };
+            return { deleted: true, refundPending: refundResult.refundPending === true };
           },
         );
 
@@ -4090,6 +4151,7 @@ export class ClientsService {
             c.id,
             skipRefund,
             liveUsageById.get(c.id),
+            role,
           );
           results.success++;
         } catch (err: any) {
@@ -4113,10 +4175,14 @@ export class ClientsService {
     clientId: string,
     skipRefund: boolean,
     liveUsage?: ClientUsage | null,
+    role?: string,
   ) {
     const existing = await this.prisma.client.findUnique({
       where: { id: clientId },
-      include: { admin: { select: { username: true } } },
+      include: {
+        admin: { select: { username: true } },
+        inbounds: { include: { inbound: { select: { id: true, remark: true, tag: true } } } },
+      },
     });
     if (!existing) return;
 
@@ -4141,6 +4207,7 @@ export class ClientsService {
         },
         skipRefund,
         liveUsage,
+        role ? { id: adminId, role } : undefined,
       );
 
       await tx.client.delete({ where: { id: existing.id } });
@@ -4155,7 +4222,11 @@ export class ClientsService {
             clientEmail: existing.email,
             adminUsername: existing.admin?.username,
             bulkDeleted: true,
-            ...deletedClientSnapshot(existing as any, liveUsage),
+            ...deletedClientSnapshot(
+              { ...existing, inbounds: existing.inbounds.map((ci) => ci.inbound) } as any,
+              liveUsage,
+            ),
+            ...(refundResult.refundPending ? { refundPending: true } : {}),
           },
         },
       });
@@ -4163,7 +4234,11 @@ export class ClientsService {
   }
 
   /** Bulk operations, scoped to the caller's ownership when a reseller. */
-  async bulk(adminId: string, role: string, dto: BulkClientDto) {
+  async bulk(
+    adminId: string,
+    role: string,
+    dto: BulkClientDto,
+  ): Promise<{ affected: number; failed?: number; errors?: string[]; refundPending?: number }> {
     if (!dto.ids?.length) throw new BadRequestException('No clients selected');
 
     const scope: Prisma.ClientWhereInput = { id: { in: dto.ids } };
@@ -4173,6 +4248,7 @@ export class ClientsService {
     if (!targets.length) return { affected: 0 };
 
     const results = { success: 0, failed: 0, errors: [] as string[] };
+    let refundPending = 0;
 
     // Up-front balance checks for traffic addition (per owning admin)
     if (dto.action === 'addTraffic') {
@@ -4464,12 +4540,23 @@ export class ClientsService {
           data: { count: targets.length, adminId },
         });
       }
+      const startedAt = new Date();
       const deleteResults = await this.bulkDeleteOps(
         adminId,
         role,
         targets,
         dto.action === 'cleanup',
       );
+      if (dto.action === 'delete' && role !== 'SUPER_ADMIN') {
+        refundPending = await this.prisma.clientRefundRequest
+          .count({
+            where: {
+              clientId: { in: targets.map((t) => t.id) },
+              createdAt: { gte: startedAt },
+            },
+          })
+          .catch(() => 0);
+      }
       results.success = deleteResults.success;
       results.failed = deleteResults.failed;
       results.errors = deleteResults.errors;
@@ -4561,10 +4648,11 @@ export class ClientsService {
         affected: results.success,
         failed: results.failed,
         errors: results.errors,
+        ...(refundPending ? { refundPending } : {}),
       };
     }
 
-    return { affected: results.success };
+    return { affected: results.success, ...(refundPending ? { refundPending } : {}) };
   }
 
   async getCleanupCandidates(adminId: string, role: string) {

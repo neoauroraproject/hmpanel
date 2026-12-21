@@ -27,6 +27,7 @@ import { useToast } from "@/components/toast";
 import { useUiStyle } from "@/store/uiStyle";
 import { MHero, MPills, M_SURFACE } from "@/components/modern/kit";
 import { LedgerOverview, PickResellerEmpty, ResellerStrip } from "./ModernTrafficParts";
+import { RefundRequestsPanel } from "./RefundRequestsPanel";
 
 type LedgerQuota = {
   quotaMode: string;
@@ -183,6 +184,9 @@ type DeletedSnapshot = {
   panelName?: string | null;
   inbounds?: number | null;
   createdAt?: string | null;
+  uuid?: string | null;
+  subId?: string | null;
+  inboundNames?: string[] | null;
 };
 
 /** Volume, usage and expiry a deleted client had (kept on the delete log since 3.0.2). */
@@ -553,6 +557,8 @@ export default function TrafficPage() {
         }
       />
       )}
+
+      {isSuper ? <RefundRequestsPanel /> : null}
 
       {isSuper && !adminId ? (
         modern ? <PickResellerEmpty /> : (
@@ -1185,6 +1191,9 @@ function ActionDetailsPanel({
       if (snap.limitIp) metaRows.push({ label: t("traffic.snapUsers"), value: String(snap.limitIp) });
       if (snap.panelName) metaRows.push({ label: t("traffic.snapPanel"), value: String(snap.panelName) });
       if (snap.createdAt) metaRows.push({ label: t("traffic.snapCreated"), value: formatDateTime(snap.createdAt) });
+      if (snap.inboundNames?.length) metaRows.push({ label: t("traffic.snapInbounds"), value: snap.inboundNames.join("، ") });
+      if (snap.uuid) metaRows.push({ label: "UUID", value: `⁦${snap.uuid}⁩` });
+      if (snap.subId) metaRows.push({ label: t("traffic.snapSubId"), value: `⁦${snap.subId}⁩` });
     } else {
       metaRows.push({ label: t("traffic.snapVolume"), value: t("traffic.snapMissing") });
     }

@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, ExternalLink, Gem, Globe, Smartphone, Sparkles, X } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, ExternalLink, Gem, Sparkles, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/store/auth";
-import { useT } from "@/i18n";
+import { useLocale, useT } from "@/i18n";
+import { RELEASE_NOTES } from "./whats-new-changelog";
 
 type WhatsNew = { show: boolean; version?: string; from?: string | null };
 
@@ -48,10 +49,10 @@ export function WhatsNewModal() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  const points = [
-    { icon: Smartphone, title: t("whatsNew.p1Title"), text: t("whatsNew.p1") },
-    { icon: Globe, title: t("whatsNew.p2Title"), text: t("whatsNew.p2") },
-  ];
+  const { locale } = useLocale();
+  const lang: "fa" | "en" = locale === "fa" ? "fa" : "en";
+  const [latest, ...older] = RELEASE_NOTES;
+  const [openVersion, setOpenVersion] = useState<string | null>(null);
 
   return (
     <AnimatePresence>
@@ -93,19 +94,49 @@ export function WhatsNewModal() {
               </h2>
               <p className="mt-2 text-[13.5px] leading-7 text-zinc-600 dark:text-zinc-400">{t("whatsNew.subtitle")}</p>
 
-              <ul className="mt-5 space-y-3.5">
-                {points.map(({ icon: Icon, title, text }) => (
-                  <li key={title} className="flex gap-3">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-zinc-900 text-white dark:bg-white dark:text-zinc-900">
-                      <Icon size={16} aria-hidden />
+              <ul className="mt-5 space-y-2.5">
+                {latest[lang].map((text) => (
+                  <li key={text} className="flex gap-2.5">
+                    <span className="mt-1 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-blue-600 text-white">
+                      <Check size={12} aria-hidden />
                     </span>
-                    <span className="min-w-0">
-                      <span className="block text-[14px] font-semibold text-zinc-900 dark:text-zinc-50">{title}</span>
-                      <span className="mt-0.5 block text-[12.5px] leading-6 text-zinc-500 dark:text-zinc-400">{text}</span>
-                    </span>
+                    <span className="min-w-0 text-[13px] leading-6 text-zinc-700 dark:text-zinc-300">{text}</span>
                   </li>
                 ))}
               </ul>
+
+              <div className="mt-6">
+                <div className="text-[12.5px] font-semibold text-zinc-900 dark:text-zinc-50">{t("whatsNew.allSince")}</div>
+                <ul className="mt-2 divide-y divide-zinc-200 overflow-hidden rounded-2xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+                  {older.map((rel) => {
+                    const isOpen = openVersion === rel.version;
+                    return (
+                      <li key={rel.version}>
+                        <button
+                          type="button"
+                          aria-expanded={isOpen}
+                          onClick={() => setOpenVersion(isOpen ? null : rel.version)}
+                          className="flex w-full items-center gap-2 px-3.5 py-2.5 text-start text-[13px] outline-none transition-colors hover:bg-zinc-50 focus-visible:bg-zinc-50 dark:hover:bg-zinc-900 dark:focus-visible:bg-zinc-900"
+                        >
+                          <span className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100" dir="ltr">v{rel.version}</span>
+                          <span className="text-[11.5px] tabular-nums text-zinc-400" dir="ltr">{rel.date}</span>
+                          <span className="ms-auto text-[11.5px] text-zinc-500">{t("whatsNew.changesCount", { count: rel[lang].length })}</span>
+                          <ChevronDown size={15} className={`shrink-0 text-zinc-400 transition-transform ${isOpen ? "rotate-180" : ""}`} aria-hidden />
+                        </button>
+                        {isOpen ? (
+                          <ul className="space-y-1.5 px-3.5 pb-3 ps-6">
+                            {rel[lang].map((text) => (
+                              <li key={text} className="list-disc text-[12.5px] leading-6 text-zinc-600 marker:text-zinc-400 dark:text-zinc-400">
+                                {text}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
 
               <div className="mt-5 flex items-start gap-2 rounded-2xl bg-amber-500/10 px-3.5 py-3 text-[12.5px] leading-6 text-amber-800 dark:text-amber-200">
                 <Gem size={15} className="mt-1 shrink-0" aria-hidden />

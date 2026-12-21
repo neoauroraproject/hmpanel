@@ -37,6 +37,12 @@ export default function GlobalSettingsPage() {
 
   type SettingsTab = "general" | "license" | "ssl" | "backup" | "api" | "bots" | "about";
   const [tab, setTab] = useState<SettingsTab>("general");
+  // ?tab=about (from the update-available modal) opens that tab directly.
+  useEffect(() => {
+    const want = new URLSearchParams(window.location.search).get("tab");
+    const tabs: SettingsTab[] = ["general", "license", "ssl", "backup", "api", "bots", "about"];
+    if (want && (tabs as string[]).includes(want)) setTab(want as SettingsTab);
+  }, []);
 
   const { data: settings, isLoading, error } = useQuery({
     queryKey: ["settings"],

@@ -73,6 +73,10 @@ export function QuickQuotaDialog({ adminId, onClose }: { adminId: string; onClos
 
   const perPanel = admin?.quotaMode === "PER_PANEL";
   const rows = useMemo(() => admin?.panelQuotas ?? [], [admin]);
+  // v3.1: with several panels, pick one at a time instead of a long stack of forms.
+  const [pickedPanel, setPickedPanel] = useState<string | null>(null);
+  const activePanel = pickedPanel && rows.some((q) => q.panelId === pickedPanel) ? pickedPanel : rows[0]?.panelId ?? null;
+  const panelEdited = (id: string) => !!String(panelGb[id] ?? "").trim() || !!String(panelClients[id] ?? "").trim();
 
   const plan = useMemo(() => {
     if (!admin) return null;
@@ -165,7 +169,41 @@ export function QuickQuotaDialog({ adminId, onClose }: { adminId: string; onClos
                   <Database size={15} className="text-zinc-400" /> {t("adminTools.perPanelTraffic")}
                 </h4>
                 {!rows.length ? <p className="text-xs text-zinc-500">{t("adminTools.noPanels")}</p> : null}
-                {rows.map((q) => {
+                {rows.length > 1 ? (
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] text-zinc-500">{t("adminTools.pickPanel")}</p>
+                    <div className="hide-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5" role="tablist">
+                      {rows.map((q) => {
+                        const active = q.panelId === activePanel;
+                        return (
+                          <button
+                            key={q.panelId}
+                            type="button"
+                            role="tab"
+                            aria-selected={active}
+                            onClick={() => setPickedPanel(q.panelId)}
+                            className={clsx(
+                              "relative flex shrink-0 cursor-pointer flex-col items-start rounded-xl border px-3 py-2 text-start transition",
+                              active
+                                ? "border-blue-500 bg-blue-50 text-blue-800 dark:bg-blue-500/10 dark:text-blue-200"
+                                : "border-zinc-200 text-zinc-700 hover:border-zinc-300 dark:border-zinc-700 dark:text-zinc-300",
+                              FOCUS,
+                            )}
+                          >
+                            <span className="max-w-[10rem] truncate text-xs font-semibold" dir="auto">{q.panelName || q.panelId}</span>
+                            <span className="text-[10.5px] opacity-70" dir="ltr">
+                              {q.unlimitedTraffic ? "∞" : formatBytes(Number(q.balance || 0))}
+                            </span>
+                            {panelEdited(q.panelId) ? (
+                              <span className="absolute -top-1 -end-1 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-zinc-900" aria-hidden />
+                            ) : null}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : null}
+                {rows.filter((q) => rows.length === 1 || q.panelId === activePanel).map((q) => {
                   const delta = parseAdjustDelta(panelGb[q.panelId] ?? "");
                   const after = delta != null ? Math.max(0, Number(q.balance || 0) + delta * GB) : null;
                   return (

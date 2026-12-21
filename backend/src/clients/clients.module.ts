@@ -1,6 +1,10 @@
 import { Module, forwardRef } from '@nestjs/common';
 import { ClientsService } from './clients.service';
 import { ClientsController } from './clients.controller';
+import { RefundRequestsController } from './refund-requests.controller';
+import { RefundRequestsService } from './refund-requests.service';
+import { AutoCleanupController } from './auto-cleanup.controller';
+import { AutoCleanupService } from './auto-cleanup.service';
 import { PanelsModule } from '../panels/panels.module';
 import { StatsModule } from '../stats/stats.module';
 import { TrafficModule } from '../traffic/traffic.module';
@@ -14,13 +18,15 @@ import { OutputCacheService } from './output/output-cache.service';
     forwardRef(() => StatsModule),
     TrafficModule,
   ],
-  controllers: [ClientsController],
+  controllers: [ClientsController, RefundRequestsController, AutoCleanupController],
   providers: [
     ClientsService,
     RedisLockService,
     ClientOutputService,
     OutputCacheService,
+    RefundRequestsService,
+    AutoCleanupService,
   ],
-  exports: [ClientsService, ClientOutputService],
+  exports: [ClientsService, ClientOutputService, RefundRequestsService],
 })
 export class ClientsModule {}

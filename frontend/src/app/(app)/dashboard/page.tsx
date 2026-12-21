@@ -29,6 +29,7 @@ import { io } from "socket.io-client";
 import { useUiStyle } from "@/store/uiStyle";
 import { ModernSuperDashboard, ModernResellerHero } from "./ModernDashboard";
 import { ResellerTopUpCard } from "./ResellerTopUpCard";
+import { resellerAlerts } from "./reseller-alerts";
 import { useAppNav } from "@/hooks/useAppNav";
 
 const GB = 1024 ** 3;
@@ -657,6 +658,27 @@ function ResellerDashboard() {
         </div>
       )}
 
+      {(() => {
+        // v3.1: fixed thresholds — under 200 GB of traffic or under 10 free client slots.
+        const al = resellerAlerts(a, clientCount);
+        if (!al.trafficLow && !al.capacityLow) return null;
+        return (
+          <div role="alert" className="flex items-start gap-3 rounded-2xl border border-rose-500/25 bg-rose-500/10 p-4 text-rose-700 dark:text-rose-300">
+            <AlertTriangle className="mt-0.5 shrink-0" size={18} />
+            <div className="space-y-1 text-sm">
+              {al.trafficLow ? (
+                <p className="font-semibold">
+                  {t("dashboard.alerts.trafficLow", { amount: formatBytes(al.available), gb: 200 })}
+                </p>
+              ) : null}
+              {al.capacityLow ? (
+                <p className="font-semibold">{t("dashboard.alerts.capacityLow", { count: al.clientsLeft ?? 0 })}</p>
+              ) : null}
+            </div>
+          </div>
+        );
+      })()}
+
       {showTopUp ? <ResellerTopUpCard account={a} pending={rechargePendingCount} /> : null}
 
       {!modern && (
@@ -665,7 +687,7 @@ function ResellerDashboard() {
           <div className="flex items-center gap-2 text-xs font-medium text-zinc-500">
             <HardDrive size={16} className="text-blue-500" /> {t("clients.availableTraffic")}
           </div>
-          <div className="mt-2 text-2xl font-semibold tracking-tight text-zinc-900 dark:text-white">
+          <div className={`mt-2 text-2xl font-semibold tracking-tight ${resellerAlerts(a, clientCount).trafficLow ? "text-rose-600 dark:text-rose-400" : "text-zinc-900 dark:text-white"}`}>
             {a.unlimitedTraffic ? <span className="text-emerald-500">∞</span> : formatBytes(a.availableTraffic)}
           </div>
           <div className="mt-1 text-xs leading-relaxed text-zinc-500">
@@ -696,7 +718,7 @@ function ResellerDashboard() {
           <div className="flex items-center gap-2 text-xs font-medium text-zinc-500">
             <Users size={16} className="text-violet-500" /> {t("clients.clientCapacity")}
           </div>
-          <div className="mt-2 text-2xl font-semibold tracking-tight text-zinc-900 dark:text-white">
+          <div className={`mt-2 text-2xl font-semibold tracking-tight ${resellerAlerts(a, clientCount).capacityLow ? "text-rose-600 dark:text-rose-400" : "text-zinc-900 dark:text-white"}`}>
             {clientCount} / {a.clientCapacity === 0 ? "∞" : a.clientCapacity}
           </div>
           <div className="mt-1 text-xs text-zinc-500">{t("dashboard.totalAllowedClients")}</div>

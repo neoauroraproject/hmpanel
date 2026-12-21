@@ -293,7 +293,14 @@
       "button": "Top up account",
       "quick": "Quick top-up with a plan",
       "payg": "Any amount (priced per GB)",
-      "toman": "Toman"
+      "toman": "Toman",
+      "lowGb": "Less than {gb} GB left — top up soon"
+    },
+    "alerts": {
+      "trafficLow": "Only {amount} of traffic left (under {gb} GB). Top up your account so you can keep creating and renewing clients.",
+      "capacityLow": "Only {count} free client slots left. Top up or ask for more capacity.",
+      "trafficLowShort": "Under {gb} GB left",
+      "capacityLowShort": "Only {count} slots left"
     }
   },
   "clients": {
@@ -557,7 +564,16 @@
     "hwidUnknownDevice": "Unknown device",
     "hwidLastSeen": "Last seen: {date}",
     "hwidTitle": "Registered devices (HWID): {count} of {limit}",
-    "hwidTitleUnlimited": "Registered devices (HWID): {count}"
+    "hwidTitleUnlimited": "Registered devices (HWID): {count}",
+    "addShort": "Add",
+    "moreFilters": "More filters",
+    "moreOptions": "More options",
+    "moreOptionsHint": "Note, dedicated inbounds and allowed users",
+    "remainingOf": "Remaining",
+    "usedAmount": "{amount} used",
+    "refundPendingToast": "Client deleted. Its traffic refund is waiting for the main admin's approval.",
+    "deletedToast": "Client deleted",
+    "refundPendingBulkToast": "The traffic refund for {count} deleted client(s) is waiting for the main admin's approval."
   },
   "connection": {
     "platformQr": "Platform Sub QR",
@@ -985,7 +1001,9 @@
     "snapUsers": "Users",
     "snapPanel": "Panel",
     "snapCreated": "Created",
-    "snapMissing": "Not recorded for deletions before this version"
+    "snapMissing": "Not recorded for deletions before this version",
+    "snapInbounds": "Inbounds",
+    "snapSubId": "Subscription ID"
   },
   "migration": {
     "title": "Migration",
@@ -1052,7 +1070,32 @@
     "cleanupFailed": "Failed to cleanup clients",
     "confirmTitle": "Confirm Archival Cleanup",
     "confirmHint": "You are about to permanently delete {count} client(s). This action will completely remove them from the target panels and local database. No traffic refunds will be returned to the owning resellers.",
-    "confirmDeletion": "Confirm Deletion"
+    "confirmDeletion": "Confirm Deletion",
+    "auto": {
+      "title": "Automatic cleanup",
+      "on": "ON",
+      "off": "Off",
+      "description": "Every hour, clients that expired more than {days} days ago are deleted from the panels and from HM Panel — for all admins and resellers.",
+      "dueNow": "Would be deleted now: {count}",
+      "lastRun": "Last run {date}: {count} deleted",
+      "total": "Total deleted automatically: {count}",
+      "daysLabel": "Days after expiry",
+      "turnOn": "Turn on…",
+      "turnOff": "Turn off",
+      "warnTitle": "Read this before turning it on",
+      "warnSubtitle": "Automatic cleanup permanently deletes clients without asking.",
+      "warn1": "Every client (of every reseller) that expired more than {days} days ago is deleted from its panel and from HM Panel, every hour, with no further confirmation.",
+      "warn2": "This cannot be undone. Deleted clients, their links and their subscriptions are gone for good; there is no recycle bin.",
+      "warn3": "No traffic is refunded to resellers for these clients.",
+      "warn4": "Only a short record of each client's last state stays in the operation log. Make a backup first if you may need them again.",
+      "warn5": "{count} clients match right now and will be removed within the next hour.",
+      "disclaimer": "You are responsible for this setting. HM Panel does not keep copies of automatically deleted clients and cannot recover them.",
+      "ack": "I understand that deleted clients cannot be recovered.",
+      "typeToConfirm": "Type {word} to confirm",
+      "confirmOn": "Turn on automatic cleanup",
+      "enabledToast": "Automatic cleanup is on",
+      "savedToast": "Saved"
+    }
   },
   "diagnostics": {
     "title": "Diagnostics",
@@ -1737,7 +1780,70 @@
     "premiumTitle": "Premium features for this admin",
     "premiumHint": "Each feature you turn on appears in this reseller's menu. The same setting shows in Premium Settings.",
     "premiumNone": "No Premium modules are enabled for assignment.",
-    "premiumSaved": "Access saved"
+    "premiumSaved": "Access saved",
+    "modules": {
+      "branding": {
+        "name": "Branding",
+        "desc": "White-label portal look and subscription themes."
+      },
+      "custom-domains": {
+        "name": "Custom domains",
+        "desc": "Per-admin domains with SSL."
+      },
+      "client-templates": {
+        "name": "Client templates",
+        "desc": "Quick-create presets: pick a template, type a name, create."
+      },
+      "store": {
+        "name": "Store",
+        "desc": "Order management and customer portal."
+      },
+      "store-digital": {
+        "name": "Digital goods",
+        "desc": "Sell digital codes from an encrypted inventory."
+      },
+      "store-payg": {
+        "name": "Pay as you go",
+        "desc": "Wallet-metered time or volume plans."
+      },
+      "external-panels": {
+        "name": "Other panels",
+        "desc": "Connect and manage Eylan and Pasarguard clients."
+      },
+      "admin-recharge": {
+        "name": "Account top-up",
+        "desc": "Reseller credit top-up plans with payment approval."
+      },
+      "monitoring-pro": {
+        "name": "Monitoring Pro",
+        "desc": "Advanced monitoring and alerts."
+      },
+      "backup-center": {
+        "name": "Backup center",
+        "desc": "Scheduled backups and restore."
+      },
+      "job-center": {
+        "name": "Job center",
+        "desc": "Background jobs and their status."
+      },
+      "themes": {
+        "name": "Themes",
+        "desc": "Create, version, import and export themes."
+      },
+      "marketing": {
+        "name": "Marketing",
+        "desc": "Source tracking, funnels and lifecycle messages."
+      },
+      "payment-management": {
+        "name": "Payment management",
+        "desc": "Payment methods, cards and Telegram Stars."
+      },
+      "uptime-alerts": {
+        "name": "Uptime alerts",
+        "desc": "Alerts when a panel or server goes down."
+      }
+    },
+    "pickPanel": "Choose the panel to top up"
   },
   "adminWizard": {
     "progress": "New admin steps",
@@ -1827,7 +1933,9 @@
     "p2": "Clicking the badge shows connected IPs and registered devices (model, OS, last seen) in two separate sections.",
     "premium": "If you have Premium, its bundle was updated automatically after the update. To buy: license.hmray.pro",
     "start": "Get started",
-    "changelog": "Full changelog"
+    "changelog": "Full changelog",
+    "allSince": "All changes since 3.0",
+    "changesCount": "{count} changes"
   },
   "portalSettings": {
     "announceTitle": "Message inside apps",
@@ -1912,5 +2020,42 @@
       "resellers": "Reseller credit and top-ups",
       "panels": "External and native panels"
     }
+  },
+  "refundRequests": {
+    "title": "Delete requests",
+    "subtitle": "Traffic refunds from clients deleted near or after their end — approve or reject",
+    "status": {
+      "PENDING": "Pending",
+      "APPROVED": "Approved",
+      "REJECTED": "Rejected",
+      "ALL": "All"
+    },
+    "reason": {
+      "expired": "Expired",
+      "expiring": "Expiring soon",
+      "low_traffic": "Low traffic"
+    },
+    "rules": "Rules",
+    "enable": "Ask for approval before refunding",
+    "enableHint": "When a reseller deletes a client that matches the rules below, the client is deleted right away but its unused traffic returns only after you approve.",
+    "daysLeft": "Days left (or fewer)",
+    "remainingGb": "Remaining traffic (GB or less, 0 = ignore)",
+    "rulesHint": "Expired clients always need approval. Clients that start on first use are not counted as expiring.",
+    "settingsSaved": "Rules saved",
+    "empty": "No requests here",
+    "reseller": "Reseller",
+    "expiry": "Expiry {date}",
+    "approve": "Approve refund",
+    "reject": "Reject",
+    "rejectConfirm": "Reject the traffic refund for {email}? The traffic will not return to the reseller.",
+    "approved": "Refund approved and credited",
+    "rejected": "Refund rejected"
+  },
+  "updateModal": {
+    "title": "A new version of HM Panel is out",
+    "subtitle": "Bug fixes and new features are ready to install.",
+    "body": "Updating takes about a minute and keeps all your data. Do you want to update now? You'll go to Settings → About, where the update button is.",
+    "update": "Update now",
+    "later": "Remind me tomorrow"
   }
 }

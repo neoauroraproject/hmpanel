@@ -9,6 +9,8 @@ import { useToast } from "@/components/toast";
 import { formatBytes } from "@/lib/format";
 import { motion } from "framer-motion";
 import { useT } from "@/i18n";
+import { useAuth } from "@/store/auth";
+import { AutoCleanupCard } from "./AutoCleanupCard";
 
 export default function CleanupPage() {
   const t = useT();
@@ -17,6 +19,7 @@ export default function CleanupPage() {
   const [search, setSearch] = useState("");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isWarningOpen, setIsWarningOpen] = useState(false);
+  const isSuper = useAuth((s) => s.admin?.role === "SUPER_ADMIN");
 
   const { data: clients, isLoading, error } = useQuery({
     queryKey: ["cleanup-candidates"],
@@ -83,6 +86,8 @@ export default function CleanupPage() {
           </p>
         </div>
       </div>
+
+      {isSuper ? <AutoCleanupCard /> : null}
 
       <Card className="p-0 overflow-hidden">
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50">

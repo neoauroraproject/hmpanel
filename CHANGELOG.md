@@ -8,6 +8,74 @@ All notable changes to this project will be documented in this file.
 3. Update this `CHANGELOG.md` file by adding a new section at the top for the new version.
 4. Create a GitHub Release with the new version tag (e.g., `v1.5.3`). This triggers the CI/CD pipeline to build and publish the new Docker image to GHCR.
 
+## [3.1.0] - 2026-12-21
+
+> با پرمیوم ۳.۱.۰ منتشر شده است؛ هر دو را با هم به‌روزرسانی کنید.
+
+### آپدیت
+- **پنجره «آپدیت جدید»:** وقتی نسخه تازه‌ای منتشر شود، به مدیر اصلی یک پنجره نمایش داده می‌شود؛ «آپدیت می‌کنم» مستقیم به تنظیمات ← درباره می‌رود. «بعداً» آن را برای ۲۴ ساعت پنهان می‌کند.
+- پنجره «چه چیزی جدید است» حالا همه تغییرات از نسخه ۳.۰ تا امروز را نسخه به نسخه نشان می‌دهد.
+
+### کلاینت‌ها
+- **موبایل:** دکمه‌های بزرگ ویرایش و QR؛ حذف کوچک در گوشه؛ روشن/خاموش کوچک و دور از حذف.
+- **هدر جمع‌وجور موبایل:** جستجو با آیکون و باز شدن انیمیشنی، فیلترهای «همه / آنلاین / رو به اتمام» و انتخاب پنل بهتر.
+- **یک نشان حضور:** آیکون کاربر + تعداد + چراغ چشمک‌زن به‌جای دو نشان IP و HWID؛ با لمس، IPها و دستگاه‌ها باز می‌شوند.
+- **فرم ویرایش ساده‌تر:** حالت پیش‌فرض «افزودن حجم» (ترتیب: افزودن، کاهش، تنظیم)، دکمه‌های ۱۰/۳۰/۵۰/۱۰۰ گیگ، نمایش «باقیمانده X از Y» و یادداشت، اینباندها و کاربران مجاز زیر «گزینه‌های بیشتر».
+- **حذف با بازگشت حجم با تایید مدیر اصلی:** اگر نماینده کلاینتی را حذف کند که منقضی است، چند روز تا انقضا مانده یا حجم کمی دارد (شرط‌ها قابل تنظیم)، بازگشت حجم منتظر تایید می‌ماند. بخش «درخواست‌های حذف» در مدیریت ترافیک؛ نماینده پیام «در انتظار تایید» می‌بیند.
+- **پاکسازی خودکار:** حذف خودکار کلاینت‌هایی که X روز از انقضایشان گذشته، با هشدار جدی و تایپ DELETE برای فعال‌سازی.
+- لاگ حذف حالا وضعیت کامل کلاینت قبل از حذف را نگه می‌دارد (UUID، لینک ساب، اینباندها، flow و گروه).
+
+### نماینده‌ها
+- کارت شارژ داشبورد فقط موجودی و دکمه شارژ را نشان می‌دهد.
+- هشدار قرمز وقتی ظرفیت کمتر از ۱۰ کاربر یا حجم کمتر از ۲۰۰ گیگ باشد.
+- آیکون کیف پول آبی کنار منوی همبرگری در موبایل.
+
+### ادمین‌ها
+- شارژ سریع با چند پنل: اول پنل را انتخاب کنید.
+- ترجمه کامل ماژول‌های پرمیوم در ویرایش ادمین و رفع بیرون‌زدگی در موبایل.
+- راهنمای ⓘ به‌جای توضیحات طولانی زیر گزینه‌ها.
+
+### پرمیوم ۳.۱.۰
+- **فروشگاه:** داشبورد با کارت‌های کوچک و سفارش‌های اخیر (با اسکلتون)، صفحه‌بندی و مرتب‌سازی کدهای تخفیف، سیستم هدیه، مخاطبان بازاریابی در پیام همگانی ربات، پیشنهاد تمدید خودکار بعد از خرید در ربات و مینی‌اپ.
+- **صفحه شارژ نماینده:** پلن‌های سرویس فعلی/آخرین خرید مستقیم باز می‌شود، کارت‌های پلن خواناتر، بخش پرداخت به‌ازای مصرف با دکمه‌های +/− و گیگ آماده، اسکرول به بالا در هر مرحله و رفع بیرون‌زدگی کارت به کارت در موبایل.
+- **اشتراک‌های PAYG:** دکمه‌های واضح با هاور، کارت مرتب در موبایل و صفحه‌بندی.
+- **بازاریابی:** جدول نتایج در موبایل به‌صورت کارت؛ نظرسنجی با نمودار میله‌ای و میانگین رضایت.
+- **برندینگ:** دکمه ذخیره ثابت پایین صفحه.
+- **دامنه اختصاصی:** آمار واضح بالای صفحه (کل، فعال با SSL، در حال راه‌اندازی، نیاز به بررسی).
+- **هشدار قطعی سرویس (Neo Uptime):** اتصال به Neo Uptime در تنظیمات پرمیوم؛ ربات فروشگاه به مشتری‌های مرتبط قطعی طولانی و برگشت سرویس را اطلاع می‌دهد.
+
+### Updates
+- **"Update available" dialog:** the owner sees a dialog when a new version is out; "Update" opens Settings → About, "Later" hides it for 24 hours.
+- The "What's new" dialog now lists every change since 3.0, version by version.
+
+### Clients
+- **Mobile:** big Edit and QR buttons; a small delete in the corner; a small on/off away from delete.
+- **Compact mobile header:** a search icon that slides open, All / Online / Expiring soon chips and a better panel picker.
+- **One presence badge:** user icon + count + blinking dot instead of separate IP and HWID badges; tap for IPs and devices.
+- **Simpler edit form:** "Add traffic" by default (order: Add, Reduce, Set), 10/30/50/100 GB chips, "X left of Y", and note, inbounds and allowed users under "More options".
+- **Refund on delete needs owner approval:** when a reseller deletes a client that is expired, close to expiry or low on traffic (configurable), the refund waits for approval. A "Delete requests" section in Traffic; the reseller is told it is pending.
+- **Automatic cleanup:** deletes clients X days after expiry, behind a serious warning and typing DELETE to enable.
+- The deletion log keeps the client's full pre-delete state (UUID, sub link, inbounds, flow and group).
+
+### Resellers
+- The dashboard top-up card shows just the balance and the button.
+- Red alerts under 10 free clients or 200 GB left.
+- A blue wallet icon next to the mobile menu button.
+
+### Admins
+- Quick top-up with several panels: pick the panel first.
+- Premium modules fully translated in admin edit; no more overflow on mobile.
+- ⓘ tips instead of long descriptions under options.
+
+### Premium 3.1.0
+- **Store:** dashboard with compact cards and recent orders (with skeletons), coupon pagination and sorting, gifts, marketing audiences in bot broadcasts, auto-renew offer after purchase in the bot and mini app.
+- **Reseller top-up page:** the current/last-bought service's plans open directly, clearer plan cards, a pay-per-GB block with +/− and GB chips, scroll to top on each step, and the card-to-card section no longer overflows on phones.
+- **PAYG subscriptions:** clear buttons with hover, tidy mobile cards and pagination.
+- **Marketing:** results as cards on mobile; surveys with bars and average satisfaction.
+- **Branding:** a sticky save bar at the bottom.
+- **Custom domains:** clear stats at the top (total, live with SSL, in progress, need attention).
+- **Outage notices (Neo Uptime):** connect Neo Uptime in Premium settings; the store bot tells affected customers about long outages and when service is back.
+
 ## [3.0.9] - 2026-12-19
 
 ### کلاینت‌ها

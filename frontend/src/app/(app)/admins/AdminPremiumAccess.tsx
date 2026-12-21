@@ -76,6 +76,21 @@ export async function postPremiumAssignment(body: PremiumAssignment) {
   }
 }
 
+/** Localized module name/description; the server only sends English. */
+export function useModuleText() {
+  const t = useT();
+  return (m: { id: string; name: string; description?: string | null }) => {
+    const nameKey = `adminTools.modules.${m.id}.name`;
+    const descKey = `adminTools.modules.${m.id}.desc`;
+    const name = t(nameKey);
+    const desc = t(descKey);
+    return {
+      name: name === nameKey ? m.name : name,
+      description: desc === descKey ? m.description || "" : desc,
+    };
+  };
+}
+
 function ModuleTile({
   module: m,
   on,
@@ -88,6 +103,7 @@ function ModuleTile({
   onToggle: () => void;
 }) {
   const Icon = PREMIUM_MENU_ICONS[m.id] || Gem;
+  const text = useModuleText()(m);
   return (
     <button
       type="button"
@@ -96,7 +112,7 @@ function ModuleTile({
       disabled={busy}
       onClick={onToggle}
       className={clsx(
-        "flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 text-start transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50 disabled:opacity-60",
+        "flex min-h-14 w-full min-w-0 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 text-start transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50 disabled:opacity-60",
         on
           ? "border-emerald-500/40 bg-emerald-500/[0.07]"
           : "border-zinc-200 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900",
@@ -111,8 +127,10 @@ function ModuleTile({
         {on ? <Check size={16} /> : <Icon size={16} />}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-semibold text-zinc-900 dark:text-zinc-50">{m.name}</span>
-        {m.description ? <span className="block truncate text-[11px] text-zinc-500">{m.description}</span> : null}
+        <span className="block break-words text-sm font-semibold text-zinc-900 dark:text-zinc-50">{text.name}</span>
+        {text.description ? (
+          <span className="mt-0.5 block whitespace-normal break-words text-[11px] leading-relaxed text-zinc-500">{text.description}</span>
+        ) : null}
       </span>
     </button>
   );
@@ -147,19 +165,19 @@ export function AdminPremiumAccess(
       : props.value.includes(moduleId);
 
   return (
-    <section className="space-y-3">
-      <div>
+    <section className="min-w-0 max-w-full space-y-3 overflow-hidden">
+      <div className="min-w-0">
         <h4 className="flex items-center gap-2 text-sm font-semibold text-zinc-800 dark:text-zinc-100">
           <Gem size={15} className="text-emerald-500" /> {t("adminTools.premiumTitle")}
         </h4>
-        <p className="mt-0.5 text-xs leading-relaxed text-zinc-500">{t("adminTools.premiumHint")}</p>
+        <p className="mt-0.5 whitespace-normal break-words text-xs leading-relaxed text-zinc-500">{t("adminTools.premiumHint")}</p>
       </div>
       {isLoading ? (
         <div className="h-14 animate-pulse rounded-xl bg-zinc-100 dark:bg-zinc-800" />
       ) : !modules.length ? (
         <p className="text-xs text-zinc-500">{t("adminTools.premiumNone")}</p>
       ) : (
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
           {modules.map((m) => (
             <ModuleTile
               key={m.id}
@@ -185,6 +203,7 @@ export function AdminPremiumAccess(
 /** Compact chips of the modules an admin currently has (for admin cards). */
 export function AdminPremiumChips({ adminId }: { adminId: string }) {
   const premium = useIsPremiumLicense();
+  const moduleText = useModuleText();
   const { data: modules = [] } = useAssignableModules(premium);
   const { data: assignments = [] } = usePremiumAssignments(premium);
   if (!premium) return null;
@@ -196,7 +215,7 @@ export function AdminPremiumChips({ adminId }: { adminId: string }) {
         const Icon = PREMIUM_MENU_ICONS[m.id] || Gem;
         return (
           <span key={m.id} className="inline-flex h-6 items-center gap-1 rounded-full bg-emerald-500/10 px-2 text-[10.5px] font-medium text-emerald-700 dark:text-emerald-300">
-            <Icon size={11} aria-hidden /> {m.name}
+            <Icon size={11} aria-hidden /> {moduleText(m).name}
           </span>
         );
       })}

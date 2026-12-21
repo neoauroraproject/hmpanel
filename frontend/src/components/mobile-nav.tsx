@@ -129,6 +129,8 @@ export function MobileNav() {
           <PanelLogo size={26} />
           <PanelBrandName className="truncate text-sm font-semibold tracking-tight text-slate-800 dark:text-zinc-100" />
         </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+        {showTopUp ? <TopUpNavButton variant="icon" pending={rechargePendingCount} /> : null}
         <button
           type="button"
           onClick={() => setIsOpen(true)}
@@ -140,6 +142,7 @@ export function MobileNav() {
             <span className="absolute end-2 top-2 h-1.5 w-1.5 rounded-full bg-rose-500" aria-hidden />
           ) : null}
         </button>
+        </div>
       </header>
 
       {mounted ? (

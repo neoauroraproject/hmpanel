@@ -2267,3 +2267,65 @@ model MarketingCampaign {
 
   @@index([adminId, startsAt])
 }
+
+/// Store gifts (Premium): free days / traffic added when an order is delivered. Created by ensure-premium-schema too.
+model StoreGiftRule {
+  id              String    @id
+  adminId         String
+  name            String
+  enabled         Boolean   @default(true)
+  startsAt        DateTime?
+  endsAt          DateTime?
+  /// all | new | renewal
+  appliesTo       String    @default("all")
+  productIds      Json      @default("[]")
+  categoryIds     Json      @default("[]")
+  bonusDays       Int       @default(0)
+  bonusGb         Float     @default(0)
+  /// 0 = no limit
+  maxPerCustomer  Int       @default(0)
+  telegramMessage String?
+  grantedCount    Int       @default(0)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @default(now())
+
+  @@index([adminId, enabled])
+}
+
+model StoreGiftGrant {
+  id         String   @id
+  ruleId     String
+  orderId    String
+  customerId String?
+  clientId   String?
+  bonusDays  Int      @default(0)
+  bonusGb    Float    @default(0)
+  createdAt  DateTime @default(now())
+
+  @@unique([ruleId, orderId])
+  @@index([ruleId, customerId])
+}
+
+/// v3.1: traffic refund from a deleted near-expiry client, waiting for the main admin.
+model ClientRefundRequest {
+  id          String    @id @default(uuid())
+  adminId     String
+  panelId     String?
+  clientId    String
+  clientUuid  String
+  clientEmail String
+  amount      BigInt
+  /// expired | expiring | low_traffic
+  reason      String
+  /// PENDING | APPROVED | REJECTED
+  status      String    @default("PENDING")
+  snapshot    Json?
+  requestedBy String?
+  decidedBy   String?
+  decidedAt   DateTime?
+  note        String?
+  createdAt   DateTime  @default(now())
+
+  @@index([status, createdAt])
+  @@index([adminId])
+}
